@@ -1,0 +1,180 @@
+[
+  {
+    "app": "file_system",
+    "num_succ_traces": 4,
+    "num_fail_traces": 3,
+    "api_patterns": [
+      "Use apis.file_system.login(username, password) to obtain an access_token before calling file_system APIs that require authentication.",
+      "Use apis.file_system.directory_exists(access_token, directory_path) to check if a directory exists before creating files in it.",
+      "Use apis.file_system.create_file(access_token, file_path, content) to create a file; file_path can include '~' for home directory.",
+      "Use apis.file_system.show_file(access_token, file_path) to verify file contents after creation.",
+      "Always call apis.api_docs.show_api_doc(app_name='file_system', api_name='<api_name>') to get exact parameter names and required arguments before calling any file_system API.",
+      "Use apis.supervisor.show_account_passwords() to retrieve credentials for file_system login.",
+      "After completing file operations, call apis.supervisor.complete_task() to signal task completion."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Attempting to import 'apis' module directly (e.g., 'import apis') causes 'Usage of the following module is not allowed: apis.' -> Fix: Use 'from apis import api_docs, supervisor, file_system' or access via the pre-imported 'apis' object without explicit import.",
+      "Pitfall: Importing 'io' module causes 'Usage of the following module is not allowed: io.' -> Fix: Avoid importing io; build file content as strings and pass directly to create_file.",
+      "Pitfall: Calling file_system APIs without first logging in and obtaining an access_token leads to authentication errors. -> Fix: Always call file_system.login with credentials from supervisor.show_account_passwords() and pass the returned access_token to subsequent file_system calls.",
+      "Pitfall: Assuming a directory exists without checking can cause file creation to fail. -> Fix: Use directory_exists to verify the target directory (e.g., '~/backups') exists before creating files there.",
+      "Pitfall: Not verifying file content after creation may leave errors undetected. -> Fix: Use show_file to read back the file and confirm its contents match expectations.",
+      "Pitfall: Using incorrect parameter names (e.g., 'path' instead of 'file_path') leads to API errors. -> Fix: Always consult api_docs.show_api_doc for the exact parameter names and types before calling."
+    ],
+    "verified_invariants": [
+      "file_system.login requires username and password and returns an access_token that must be included in all subsequent file_system API calls.",
+      "file_system.create_file requires access_token, file_path, and content; file_path supports '~' for home directory.",
+      "file_system.directory_exists requires access_token and directory_path and returns a boolean.",
+      "file_system.show_file requires access_token and file_path and returns the file content.",
+      "Credentials for file_system login are obtained from supervisor.show_account_passwords(), which returns a list of dicts with 'account_name' and 'password' keys.",
+      "The 'apis' module is pre-imported in the execution environment; explicit 'import apis' is disallowed, but 'from apis import ...' is allowed.",
+      "After all file operations are complete, call supervisor.complete_task() to finalize the task."
+    ]
+  },
+  {
+    "app": "gmail",
+    "num_succ_traces": 0,
+    "num_fail_traces": 2,
+    "api_patterns": [
+      "Login: apis.gmail.login(username=<email>, password=<pw from supervisor.show_account_passwords>) returns dict with 'access_token'",
+      "All subsequent gmail calls require access_token=<token> as keyword arg",
+      "List inbox via apis.gmail.show_inbox(access_token=token, page_index=<int>) — paginate by incrementing page_index until empty list returned",
+      "Read a single email via apis.gmail.show_email(access_token=token, email_id=<id>)",
+      "Discover valid API names first via apis.api_docs.show_api_descriptions(app_name=\"gmail\") and apis.api_docs.show_api_doc(app_name=\"gmail\", api_name=<name>)",
+      "Retrieve credentials via apis.supervisor.show_account_passwords() and filter by account_name=='gmail'"
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling apis.gmail.search_emails(...) -> Fix: This API does not exist for gmail (422 'No APIs with name search_emails found'); verify API names with api_docs.show_api_descriptions(app_name=\"gmail\") before use, and use show_inbox + show_email for retrieval",
+      "Pitfall: Referencing variables like `inbox` or `feed_all` in a later code block that were defined in a previous block -> Fix: Each code block executes in a fresh namespace; re-login and re-fetch data (e.g., rebuild inbox list) within the same block before using it",
+      "Pitfall: Importing/using the `apis` module in a way flagged as 'Usage of the following module is not allowed: apis' -> Fix: Use the provided apis object directly without disallowed import patterns; avoid `import apis` statements that trigger the sandbox restriction",
+      "Pitfall: Assuming pagination ends at a fixed page count -> Fix: Loop page_index from 0 upward and break when the returned page is empty, accumulating results",
+      "Pitfall: Guessing API names/params without checking docs -> Fix: Always call show_api_doc(app_name=\"gmail\", api_name=<name>) to confirm signature before invoking"
+    ],
+    "verified_invariants": [
+      "gmail.login returns a dict containing 'access_token' which must be passed to every gmail API call",
+      "show_inbox and show_email are the confirmed valid gmail retrieval APIs; search_emails is NOT valid for gmail",
+      "Pagination convention: page_index starts at 0 and an empty list signals the last page",
+      "Account passwords are obtained from apis.supervisor.show_account_passwords() filtered by account_name",
+      "Code blocks do not share variable state; all prerequisites (login token, fetched lists) must be re-established within each block"
+    ]
+  },
+  {
+    "app": "phone",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use api_docs.show_api_descriptions(app_name=\"phone\") to list all available phone APIs before planning.",
+      "Use api_docs.show_api_doc(app_name=\"phone\", api_name=\"<api_name>\") to get exact parameter names and types for each API.",
+      "Login: apis.phone.login(username=<phone_number>, password=<password>) returns a dict with 'access_token'.",
+      "Get phone number from apis.supervisor.show_profile()['phone_number'] and password from apis.supervisor.show_account_passwords() filtered by account_name=='phone'.",
+      "All phone APIs (except login) require access_token=<phone_token> as a parameter.",
+      "Search contacts: apis.phone.search_contacts(access_token=token, query=\"<name>\") returns list of contact dicts.",
+      "Search text messages: apis.phone.search_text_messages(access_token=token, phone_number=\"<number>\", page_limit=20) returns list of message dicts with fields: sent_at, sender, receiver, message.",
+      "Search voice messages: apis.phone.search_voice_messages(access_token=token, phone_number=\"<number>\", page_limit=20) returns list of voice message dicts."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling phone APIs without access_token or with wrong token -> Fix: Always login first and pass access_token=<phone_token> to every phone API call.",
+      "Pitfall: Using wrong parameter name (e.g., 'query' vs 'phone_number') in search_text_messages -> Fix: Check api_docs.show_api_doc for exact parameter names before calling.",
+      "Pitfall: Assuming search returns all messages without pagination -> Fix: Use page_index and page_limit, and loop until empty page to get complete list.",
+      "Pitfall: Hardcoding phone number instead of retrieving from supervisor profile -> Fix: Use apis.supervisor.show_profile()['phone_number'] for login username.",
+      "Pitfall: Forgetting to delete both text and voice messages when task says 'all messages' -> Fix: Search and delete from both search_text_messages and search_voice_messages.",
+      "Pitfall: Not verifying message sender/receiver before deletion -> Fix: Inspect message dict fields (sender, receiver) to ensure correct messages are targeted.",
+      "Pitfall: Using wrong API name (e.g., 'search_voice_messages' without app_name in show_api_doc) -> Fix: Always specify app_name=\"phone\" in api_docs.show_api_doc."
+    ],
+    "verified_invariants": [
+      "phone.login requires username (phone number) and password, returns access_token.",
+      "All phone APIs except login require access_token parameter.",
+      "search_text_messages and search_voice_messages accept phone_number, page_index, page_limit and return list of message dicts.",
+      "Message dicts contain sent_at, sender, receiver, message (for text) or similar fields.",
+      "delete_text_message and delete_voice_message require message_id and access_token.",
+      "send_text_message requires phone_number, message, and access_token.",
+      "Pagination: page_index starts at 0; empty list indicates no more pages."
+    ]
+  },
+  {
+    "app": "simple_note",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use api_docs.show_api_descriptions(app_name=\"simple_note\") to discover available endpoints before calling them.",
+      "Use api_docs.show_api_doc(app_name=\"simple_note\", api_name=\"search_notes\") and api_docs.show_api_doc(app_name=\"simple_note\", api_name=\"show_note\") to inspect required parameters and response schemas.",
+      "Retrieve credentials via supervisor.show_account_passwords() and map account_name to password; use the 'simple_note' entry.",
+      "Login with apis.simple_note.login(username=<email>, password=<simple_note_password>) and extract access_token from the response.",
+      "Use the returned access_token in all subsequent simple_note API calls (e.g., search_notes, show_note).",
+      "Search notes with apis.simple_note.search_notes(access_token=token, page_index=0, page_limit=20); paginate by incrementing page_index until an empty page is returned.",
+      "Retrieve full note content with apis.simple_note.show_note(note_id=<id>, access_token=token).",
+      "When the user's email is needed, obtain it from supervisor.show_profile()['email'] rather than guessing."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Assuming a single search_notes call returns all notes -> Fix: Implement pagination by looping page_index from 0 and stopping when the returned page is empty, accumulating results.",
+      "Pitfall: Using a hardcoded or guessed username/password for simple_note login -> Fix: Fetch credentials from supervisor.show_account_passwords() and the email from supervisor.show_profile().",
+      "Pitfall: Forgetting to pass access_token to search_notes or show_note -> Fix: Always include access_token=<token from login> in every simple_note API call.",
+      "Pitfall: Calling show_note without first locating the correct note_id via search_notes -> Fix: Search notes (with pagination) to identify the target note_id, then call show_note with that id.",
+      "Pitfall: Not inspecting API docs and passing wrong parameter names (e.g., page vs page_index) -> Fix: Call api_docs.show_api_doc for each endpoint before use to confirm exact parameter names and types."
+    ],
+    "verified_invariants": [
+      "simple_note.login requires both username (email) and password and returns an object containing access_token.",
+      "All authenticated simple_note endpoints (search_notes, show_note) require the access_token parameter.",
+      "search_notes supports page_index and page_limit; pagination terminates when an empty list is returned.",
+      "show_note requires note_id and access_token and returns note fields including title and content.",
+      "Account passwords are consistently retrievable via supervisor.show_account_passwords() with entries keyed by account_name.",
+      "The user's email for simple_note login is available from supervisor.show_profile()['email']."
+    ]
+  },
+  {
+    "app": "splitwise",
+    "num_succ_traces": 0,
+    "num_fail_traces": 1,
+    "api_patterns": [
+      "apis.splitwise.login(username=<email>, password=<password>) returns dict with 'access_token' key",
+      "apis.splitwise.show_groups(access_token=sw_token, page_index=page) returns a list; paginate with page_index starting at 0 until empty list",
+      "apis.splitwise.show_group(access_token=sw_token, group_id=<id>) for group details",
+      "apis.supervisor.show_account_passwords() returns list of dicts with 'account_name' and 'password'; filter by account_name=='splitwise' to get password",
+      "apis.api_docs.show_api_descriptions(app_name='splitwise') and apis.api_docs.show_api_doc(app_name='splitwise', api_name=<name>) to discover exact API names/signatures before calling",
+      "apis.phone.search_contacts(query='', page_index=page) is the correct phone contact listing API (not show_contacts)"
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling apis.phone.show_contacts(...) -> Fix: phone app has no 'show_contacts'; use apis.phone.search_contacts(query='', page_index=page) and paginate until empty",
+      "Pitfall: Referencing variables (e.g. allc, txs) in a later code block that were defined in a previous block -> Fix: each execution block is a fresh namespace; re-declare/re-fetch all needed data (login, tokens, lists) within the same block",
+      "Pitfall: Importing/using 'apis' in a disallowed context (module usage not allowed) -> Fix: only call apis.* through the provided API interface as intended; avoid raw import apis in a way that triggers the sandbox restriction",
+      "Pitfall: Assuming API names without checking docs -> Fix: call api_docs.show_api_descriptions and show_api_doc first to confirm exact API names and required params",
+      "Pitfall: Not paginating or stopping pagination incorrectly -> Fix: loop page_index from 0, break when returned list is empty, and extend results each iteration",
+      "Pitfall: Hardcoding credentials -> Fix: retrieve passwords via supervisor.show_account_passwords() and match account_name"
+    ],
+    "verified_invariants": [
+      "splitwise.login requires username and password and returns an access_token used by all subsequent splitwise calls",
+      "All splitwise data APIs (show_groups, show_group) require access_token parameter",
+      "Pagination uses page_index (0-based) and returns empty list when exhausted",
+      "Account passwords are obtained from supervisor.show_account_passwords() keyed by account_name",
+      "API names must be verified via api_docs.show_api_descriptions/show_api_doc before use; not all intuitive names exist (e.g., phone.show_contacts does not exist)"
+    ]
+  },
+  {
+    "app": "spotify",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use apis.api_docs.show_api_descriptions(app_name=\"spotify\") to list available Spotify APIs before calling any.",
+      "Use apis.api_docs.show_api_doc(app_name=\"spotify\", api_name=\"<name>\") to inspect required parameters and response schema.",
+      "Authenticate via apis.spotify.login(username=\"<email>\", password=\"<password>\") and extract access_token from the response.",
+      "Retrieve credentials with apis.supervisor.show_account_passwords() and map account_name to password.",
+      "Paginate library endpoints (show_playlist_library, show_song_library, show_album_library) with page_index starting at 0 and page_limit=20, stopping when the response is empty.",
+      "For playlists, call show_playlist_library with is_public=True and is_public=False separately to cover both public and private playlists.",
+      "Use show_song(access_token=token, song_id=<id>) to fetch song details such as title and play count.",
+      "Call apis.supervisor.complete_task() when the task is finished."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Importing or using the `apis` module directly in a code block caused 'Usage of the following module is not allowed: apis.' -> Fix: Do not import apis; call apis.* functions directly without an import statement.",
+      "Pitfall: Calling apis.spotify.show_playlists returned 422 'No APIs with name show_playlists found for the spotify app.' -> Fix: Verify exact API names via show_api_descriptions; the correct endpoint is show_playlist_library, not show_playlists.",
+      "Pitfall: Assuming a single paginated call returns all playlists; private playlists are missed if is_public is not toggled. -> Fix: Iterate over is_public in [True, False] and paginate each separately.",
+      "Pitfall: Hardcoding passwords instead of retrieving them from the supervisor. -> Fix: Use apis.supervisor.show_account_passwords() to obtain the correct password for the spotify account.",
+      "Pitfall: Not handling empty pagination responses, causing infinite loops or missing data. -> Fix: Break the pagination loop when the API returns an empty list."
+    ],
+    "verified_invariants": [
+      "All Spotify API calls require a valid access_token obtained from apis.spotify.login.",
+      "Library listing endpoints (show_playlist_library, show_song_library, show_album_library) are paginated with page_index (0-based) and page_limit (e.g., 20).",
+      "show_playlist_library requires an is_public boolean parameter to distinguish public vs. private playlists.",
+      "Song details including title and play count are retrieved via show_song using song_id.",
+      "The `apis` module must not be imported; its functions are available directly in the execution environment."
+    ]
+  }
+]

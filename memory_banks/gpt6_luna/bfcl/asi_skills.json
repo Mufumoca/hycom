@@ -1,0 +1,128 @@
+[
+  {
+    "name": "skill_find_airport_and_flight_cost",
+    "apps": [
+      "math_api",
+      "travel_booking"
+    ],
+    "signature": "skill_find_airport_and_flight_cost(apis, origin_city='Crescent Hollow', destination_city='Pinehaven', travel_date='2026-03-03', travel_class='business')",
+    "docstring": "Apps: travel_booking, math_api. List available airports, find the nearest airports for the origin and destination cities, and retrieve the flight cost between them. Args: apis is the API collection; origin_city and destination_city are city names; travel_date is the travel date; travel_class is the requested fare class. Returns: a dictionary containing the airport list, nearest-airport results, and flight-cost result.",
+    "code": "def skill_find_airport_and_flight_cost(\n    apis,\n    origin_city=\"Crescent Hollow\",\n    destination_city=\"Pinehaven\",\n    travel_date=\"2026-03-03\",\n    travel_class=\"business\",\n):\n    \"\"\"Apps: travel_booking, math_api. List available airports, find the nearest airports for the origin and destination cities, and retrieve the flight cost between them. Args: apis is the API collection; origin_city and destination_city are city names; travel_date is the travel date; travel_class is the requested fare class. Returns: a dictionary containing the airport list, nearest-airport results, and flight-cost result.\"\"\"\n    airports = apis.travel_booking.list_all_airports()\n    origin = apis.travel_booking.get_nearest_airport_by_city(location=origin_city)\n    destination = apis.travel_booking.get_nearest_airport_by_city(\n        location=destination_city\n    )\n    cost = apis.travel_booking.get_flight_cost(\n        travel_from=origin[\"nearest_airport\"],\n        travel_to=destination[\"nearest_airport\"],\n        travel_date=travel_date,\n        travel_class=travel_class,\n    )\n    return {\n        \"airports\": airports,\n        \"origin\": origin,\n        \"destination\": destination,\n        \"flight_cost\": cost,\n    }",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_inspect_script_and_notify",
+    "apps": [
+      "gorilla_file_system",
+      "message_api"
+    ],
+    "signature": "skill_inspect_script_and_notify(apis, pattern='def ', search_term='update', recipient_name='Catherine', recipient_id='USR003', message='update the system')",
+    "docstring": "Apps: gorilla_file_system, message_api\nFind the sole non-hidden Python file in the current directory, search it for\na pattern and a term, then message a named recipient. The recipient ID is\nused as a fallback if name lookup does not provide one. Returns the file\nlisting, search results, and message-send verification result.",
+    "code": "def skill_inspect_script_and_notify(apis, pattern=\"def \", search_term=\"update\",\n                                    recipient_name=\"Catherine\",\n                                    recipient_id=\"USR003\",\n                                    message=\"update the system\"):\n    \"\"\"Apps: gorilla_file_system, message_api\n    Find the sole non-hidden Python file in the current directory, search it for\n    a pattern and a term, then message a named recipient. The recipient ID is\n    used as a fallback if name lookup does not provide one. Returns the file\n    listing, search results, and message-send verification result.\n    \"\"\"\n    listing = apis.gorilla_file_system.ls()\n    result = {\n        \"directory\": apis.gorilla_file_system.pwd(),\n        \"listing\": listing,\n        \"file\": None,\n        \"pattern_matches\": None,\n        \"term_matches\": None,\n        \"recipient\": None,\n        \"send_result\": None,\n        \"sent_messages\": None,\n    }\n\n    # Select a visible Python filename from the listing without assuming a\n    # particular listing representation.\n    entries = listing if isinstance(listing, (list, tuple)) else str(listing).splitlines()\n    candidates = []\n    for entry in entries:\n        text = entry if isinstance(entry, str) else str(entry)\n        name = text.strip().split()[-1] if text.strip() else \"\"\n        if name.endswith(\".py\") and not name.startswith(\".\"):\n            candidates.append(name)\n\n    if len(candidates) != 1:\n        result[\"error\"] = \"Expected exactly one visible Python file.\"\n        return result\n\n    filename = candidates[0]\n    result[\"file\"] = filename\n    result[\"pattern_matches\"] = apis.gorilla_file_system.grep(\n        file_name=filename, pattern=pattern\n    )\n    result[\"term_matches\"] = apis.gorilla_file_system.grep(\n        file_name=filename, pattern=search_term\n    )\n\n    recipient = apis.message_api.get_user_id(user=recipient_name)\n    result[\"recipient\"] = recipient\n    status = apis.message_api.message_get_login_status()\n    if not status:\n        return result\n\n    receiver_id = recipient_id\n    if isinstance(recipient, str) and recipient:\n        receiver_id = recipient\n    elif isinstance(recipient, dict):\n        receiver_id = recipient.get(\"user_id\", recipient.get(\"id\", recipient_id))\n\n    result[\"send_result\"] = apis.message_api.send_message(\n        receiver_id=receiver_id, message=message\n    )\n    result[\"sent_messages\"] = apis.message_api.view_messages_sent()\n    return result",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_find_read_and_relay",
+    "apps": [
+      "gorilla_file_system",
+      "message_api"
+    ],
+    "signature": "skill_find_read_and_relay(apis, filename='annual_report.txt', search_path='.', user_id='USR001', receiver_id='USR002')",
+    "docstring": "Apps: gorilla_file_system, message_api\nFind a named file under a directory, read its contents, log in with the\nsupplied user ID if needed, and relay the contents verbatim. Returns the\nsearch result, file contents, login result, and send result.",
+    "code": "def skill_find_read_and_relay(apis, filename=\"annual_report.txt\",\n                              search_path=\".\", user_id=\"USR001\",\n                              receiver_id=\"USR002\"):\n    \"\"\"Apps: gorilla_file_system, message_api\n    Find a named file under a directory, read its contents, log in with the\n    supplied user ID if needed, and relay the contents verbatim. Returns the\n    search result, file contents, login result, and send result.\n    \"\"\"\n    result = {\n        \"directory\": apis.gorilla_file_system.pwd(),\n        \"listing\": apis.gorilla_file_system.ls(a=True),\n        \"matches\": apis.gorilla_file_system.find(path=search_path, name=filename),\n        \"contents\": None,\n        \"login_result\": None,\n        \"send_result\": None,\n    }\n\n    matches = result[\"matches\"]\n    if isinstance(matches, (list, tuple)):\n        paths = list(matches)\n    elif isinstance(matches, str):\n        paths = [line.strip() for line in matches.splitlines() if line.strip()]\n    else:\n        paths = []\n\n    if not paths:\n        return result\n\n    path = str(paths[0])\n    # cat accepts a file name; when find returns a nested path, move to its\n    # containing directory before reading the basename.\n    if \"/\" in path:\n        parent, basename = path.rsplit(\"/\", 1)\n        if parent and parent != \".\":\n            apis.gorilla_file_system.cd(folder=parent)\n        path = basename\n\n    result[\"contents\"] = apis.gorilla_file_system.cat(file_name=path)\n    status = apis.message_api.message_get_login_status()\n    if not status:\n        result[\"login_result\"] = apis.message_api.message_login(user_id=user_id)\n\n    result[\"send_result\"] = apis.message_api.send_message(\n        receiver_id=receiver_id, message=result[\"contents\"]\n    )\n    return result",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_lookup_watchlist_stock",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_lookup_watchlist_stock(apis, stock_name='Zeta Corp', add_to_watchlist=False, inspect_first=False)",
+    "docstring": "Apps: trading_bot. Resolve a stock name to its symbol, optionally add it to the watchlist, and optionally retrieve details for the first watched stock. Arguments: stock_name is the company or stock name; add_to_watchlist controls whether the resolved symbol is added; inspect_first controls whether details for the first watchlist entry are retrieved. Returns a dictionary containing the lookup result and any requested watchlist or stock information.",
+    "code": "def skill_lookup_watchlist_stock(apis, stock_name=\"Zeta Corp\", add_to_watchlist=False, inspect_first=False):\n    \"\"\"Apps: trading_bot. Resolve a stock name to its symbol, optionally add it to the watchlist, and optionally retrieve details for the first watched stock. Arguments: stock_name is the company or stock name; add_to_watchlist controls whether the resolved symbol is added; inspect_first controls whether details for the first watchlist entry are retrieved. Returns a dictionary containing the lookup result and any requested watchlist or stock information.\"\"\"\n    result = apis.trading_bot.get_symbol_by_name(name=stock_name)\n    output = {\"lookup\": result}\n    symbol = result.get(\"symbol\")\n    if symbol and symbol != \"Stock not found\":\n        if add_to_watchlist:\n            output[\"add_result\"] = apis.trading_bot.add_to_watchlist(stock=symbol)\n        if inspect_first:\n            watchlist = apis.trading_bot.get_watchlist()\n            output[\"watchlist\"] = watchlist\n            stocks = watchlist.get(\"watchlist\", [])\n            if stocks:\n                output[\"stock_info\"] = apis.trading_bot.get_stock_info(symbol=stocks[0])\n    return output",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_review_watchlist",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_review_watchlist(apis, include_stock_details=False)",
+    "docstring": "Apps: trading_bot. Retrieve the current stock watchlist and optionally fetch details for its first stock. Arguments: include_stock_details requests the first stock's information when the watchlist is nonempty. Returns a dictionary with the watchlist and, when requested and available, stock details.",
+    "code": "def skill_review_watchlist(apis, include_stock_details=False):\n    \"\"\"Apps: trading_bot. Retrieve the current stock watchlist and optionally fetch details for its first stock. Arguments: include_stock_details requests the first stock's information when the watchlist is nonempty. Returns a dictionary with the watchlist and, when requested and available, stock details.\"\"\"\n    watchlist = apis.trading_bot.get_watchlist()\n    output = {\"watchlist\": watchlist}\n    stocks = watchlist.get(\"watchlist\", [])\n    if include_stock_details and stocks:\n        output[\"stock_info\"] = apis.trading_bot.get_stock_info(symbol=stocks[0])\n    return output",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_send_stock_message",
+    "apps": [
+      "message_api"
+    ],
+    "signature": "skill_send_stock_message(apis, receiver_id, message, recipient_name=None)",
+    "docstring": "Apps: message_api. Check login status, optionally resolve a recipient's user ID by name, and send a message. Arguments: receiver_id is the recipient's ID (used when recipient_name is omitted); message is the message text; recipient_name optionally supplies a name to resolve instead. Returns a dictionary containing login status, any name lookup result, and the send result.",
+    "code": "def skill_send_stock_message(apis, receiver_id, message, recipient_name=None):\n    \"\"\"Apps: message_api. Check login status, optionally resolve a recipient's user ID by name, and send a message. Arguments: receiver_id is the recipient's ID (used when recipient_name is omitted); message is the message text; recipient_name optionally supplies a name to resolve instead. Returns a dictionary containing login status, any name lookup result, and the send result.\"\"\"\n    output = {\"login_status\": apis.message_api.message_get_login_status()}\n    resolved_id = receiver_id\n    if recipient_name:\n        lookup = apis.message_api.get_user_id(user=recipient_name)\n        output[\"recipient_lookup\"] = lookup\n        if isinstance(lookup, dict):\n            resolved_id = lookup.get(\"user_id\", receiver_id)\n    output[\"send_result\"] = apis.message_api.send_message(\n        receiver_id=resolved_id,\n        message=message,\n    )\n    return output",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_create_project_directory",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "signature": "skill_create_project_directory(apis, parent_folder='academic_venture', directory_name='academic_hub')",
+    "docstring": "Apps: gorilla_file_system\nOpen the named parent folder and create a directory inside it.\nReturns the API results for locating, entering, and listing the directory.",
+    "code": "def skill_create_project_directory(apis, parent_folder=\"academic_venture\", directory_name=\"academic_hub\"):\n    \"\"\"Apps: gorilla_file_system\n    Open the named parent folder and create a directory inside it.\n    Returns the API results for locating, entering, and listing the directory.\n    \"\"\"\n    fs = apis.gorilla_file_system\n    location = fs.pwd()\n    matches = fs.find(name=parent_folder)\n    entered = fs.cd(folder=parent_folder)\n    current_location = fs.pwd()\n    created = fs.mkdir(dir_name=directory_name)\n    listing = fs.ls()\n    return {\n        \"initial_location\": location,\n        \"matches\": matches,\n        \"entered\": entered,\n        \"current_location\": current_location,\n        \"created\": created,\n        \"listing\": listing,\n    }",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_compare_and_post",
+    "apps": [
+      "gorilla_file_system",
+      "posting_api"
+    ],
+    "signature": "skill_compare_and_post(apis, file_name='experiment_log.txt', comparison_file='previous_study_log.txt', search_term='Anomaly', username='dr_smith', password='securePass123', comment_text='Cheers!')",
+    "docstring": "Apps: gorilla_file_system, posting_api\nFind and extract lines matching search_term, compare file_name with\ncomparison_file, then post the comparison result and comment on the post.\nReturns the search, comparison, authentication, post, and comment results.",
+    "code": "def skill_compare_and_post(apis, file_name=\"experiment_log.txt\",\n                           comparison_file=\"previous_study_log.txt\",\n                           search_term=\"Anomaly\", username=\"dr_smith\",\n                           password=\"securePass123\", comment_text=\"Cheers!\"):\n    \"\"\"Apps: gorilla_file_system, posting_api\n    Find and extract lines matching search_term, compare file_name with\n    comparison_file, then post the comparison result and comment on the post.\n    Returns the search, comparison, authentication, post, and comment results.\n    \"\"\"\n    fs = apis.gorilla_file_system\n    posting = apis.posting_api\n\n    location = fs.pwd()\n    source_matches = fs.find(name=file_name)\n    extracted = fs.grep(file_name=file_name, pattern=search_term)\n    comparison_matches = fs.find(name=comparison_file)\n    comparison = fs.diff(file_name1=file_name, file_name2=comparison_file)\n\n    login_status = posting.posting_get_login_status()\n    user_tweets = posting.get_user_tweets(username=username)\n    authentication = posting.authenticate_twitter(\n        username=username, password=password\n    )\n    post = posting.post_tweet(content=comparison)\n\n    # Use the returned post identifier when available; otherwise use the\n    # first tweet identifier returned by the user's tweet listing.\n    tweet_id = None\n    if isinstance(post, dict):\n        tweet_id = post.get(\"tweet_id\", post.get(\"id\"))\n    if tweet_id is None and isinstance(user_tweets, (list, tuple)) and user_tweets:\n        first_tweet = user_tweets[0]\n        if isinstance(first_tweet, dict):\n            tweet_id = first_tweet.get(\"tweet_id\", first_tweet.get(\"id\"))\n    if tweet_id is None:\n        tweet_id = 1\n\n    comment = posting.comment(tweet_id=tweet_id, comment_content=comment_text)\n    return {\n        \"location\": location,\n        \"source_matches\": source_matches,\n        \"extracted_lines\": extracted,\n        \"comparison_matches\": comparison_matches,\n        \"comparison\": comparison,\n        \"login_status\": login_status,\n        \"authentication\": authentication,\n        \"post\": post,\n        \"comment\": comment,\n    }",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_review_archive_and_compare",
+    "apps": [
+      "gorilla_file_system",
+      "posting_api"
+    ],
+    "signature": "skill_review_archive_and_compare(apis, source_file='project_analysis.txt', archive_folder='project_archive', comparison_file='old_project_analysis.txt', username='tech_guru', password='securePass123', post_content='Just completed a comparative analysis between the latest and previous project data. Some insightful findings! @colleagues #ProjectInsight')",
+    "docstring": "Apps: gorilla_file_system, posting_api\nRead a project file, copy it into an archive folder, compare it with an\nearlier file, and post the supplied summary. Returns each operation's\nresult, including the file contents and comparison.",
+    "code": "def skill_review_archive_and_compare(apis, source_file=\"project_analysis.txt\",\n                                     archive_folder=\"project_archive\",\n                                     comparison_file=\"old_project_analysis.txt\",\n                                     username=\"tech_guru\",\n                                     password=\"securePass123\",\n                                     post_content=\"Just completed a comparative analysis between the latest and previous project data. Some insightful findings! @colleagues #ProjectInsight\"):\n    \"\"\"Apps: gorilla_file_system, posting_api\n    Read a project file, copy it into an archive folder, compare it with an\n    earlier file, and post the supplied summary. Returns each operation's\n    result, including the file contents and comparison.\n    \"\"\"\n    fs = apis.gorilla_file_system\n    posting = apis.posting_api\n\n    contents = fs.cat(file_name=source_file)\n    copied = fs.cp(source_file, archive_folder)\n    comparison = fs.diff(file_name1=source_file, file_name2=comparison_file)\n\n    login_status = posting.posting_get_login_status()\n    authentication = posting.authenticate_twitter(\n        username=username, password=password\n    )\n    post = posting.post_tweet(content=post_content)\n\n    return {\n        \"contents\": contents,\n        \"copied\": copied,\n        \"comparison\": comparison,\n        \"login_status\": login_status,\n        \"authentication\": authentication,\n        \"post\": post,\n    }",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_post_stock_tweet",
+    "apps": [
+      "posting_api",
+      "trading_bot"
+    ],
+    "signature": "skill_post_stock_tweet(apis, company='Omega Industries', content_template='{company} is skyrocketing at ${price} per share! The tech industry evolution is electrifying, and we are just getting started.', tags=None, mentions=None, followup_mentions=None)",
+    "docstring": "Apps: trading_bot, posting_api. Look up a company's stock price, post a formatted tweet if logged in, then optionally add mentions to the posted tweet. Args: company is the company name; content_template formats the tweet using {company} and {price}; tags, mentions, and followup_mentions are lists of hashtags or usernames. Returns a dictionary with lookup, posting, and follow-up results.",
+    "code": "def skill_post_stock_tweet(apis, company=\"Omega Industries\", content_template=\"{company} is skyrocketing at ${price} per share! The tech industry evolution is electrifying, and we are just getting started.\", tags=None, mentions=None, followup_mentions=None):\n    \"\"\"Apps: trading_bot, posting_api. Look up a company's stock price, post a formatted tweet if logged in, then optionally add mentions to the posted tweet. Args: company is the company name; content_template formats the tweet using {company} and {price}; tags, mentions, and followup_mentions are lists of hashtags or usernames. Returns a dictionary with lookup, posting, and follow-up results.\"\"\"\n    tags = [\"#TechBoom\"] if tags is None else tags\n    mentions = [\"@industryexperts\"] if mentions is None else mentions\n    followup_mentions = [\"@technewsworld\"] if followup_mentions is None else followup_mentions\n\n    result = {\n        \"symbol_result\": None,\n        \"stock_info\": None,\n        \"login\": None,\n        \"posted\": None,\n        \"tweet\": None,\n        \"mention_result\": None,\n    }\n\n    symbol_result = apis.trading_bot.get_symbol_by_name(name=company)\n    result[\"symbol_result\"] = symbol_result\n    symbol = symbol_result.get(\"symbol\")\n    if not symbol or symbol == \"Stock not found\":\n        return result\n\n    stock_info = apis.trading_bot.get_stock_info(symbol=symbol)\n    result[\"stock_info\"] = stock_info\n    if \"price\" not in stock_info:\n        return result\n\n    login = apis.posting_api.posting_get_login_status()\n    result[\"login\"] = login\n    if not login.get(\"login_status\"):\n        return result\n\n    content = content_template.format(company=company, price=stock_info[\"price\"])\n    posted = apis.posting_api.post_tweet(content=content, tags=tags, mentions=mentions)\n    result[\"posted\"] = posted\n\n    tweet_id = posted.get(\"tweet_id\") if isinstance(posted, dict) else None\n    if tweet_id is not None:\n        result[\"tweet\"] = apis.posting_api.get_tweet(tweet_id=tweet_id)\n        if followup_mentions:\n            result[\"mention_result\"] = apis.posting_api.mention(\n                tweet_id=tweet_id,\n                mentioned_usernames=followup_mentions,\n            )\n    return result",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_research_stock",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_research_stock(apis, company_name='Zeta Corp')",
+    "docstring": "Apps: trading_bot. Look up a company's ticker and retrieve its stock information. Args: company_name is the company to look up. Returns: a dictionary containing the ticker lookup and stock information.",
+    "code": "def skill_research_stock(apis, company_name=\"Zeta Corp\"):\n    \"\"\"Apps: trading_bot. Look up a company's ticker and retrieve its stock information. Args: company_name is the company to look up. Returns: a dictionary containing the ticker lookup and stock information.\"\"\"\n    symbol_result = apis.trading_bot.get_symbol_by_name(name=company_name)\n    symbol = symbol_result.get(\"symbol\") if isinstance(symbol_result, dict) else None\n    if not symbol:\n        return {\"symbol_lookup\": symbol_result, \"stock_info\": None}\n    return {\n        \"symbol_lookup\": symbol_result,\n        \"stock_info\": apis.trading_bot.get_stock_info(symbol=symbol),\n    }",
+    "asi_verified": true
+  },
+  {
+    "name": "skill_place_and_review_order",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_place_and_review_order(apis, symbol='XYZ', amount=100, order_type='Buy')",
+    "docstring": "Apps: trading_bot. Retrieve current stock information, place an order at the reported price, and fetch its details. Args: symbol is the ticker, amount is the share quantity, and order_type is the order side. Returns: stock information, order result, and order details when an order ID is available.",
+    "code": "def skill_place_and_review_order(apis, symbol=\"XYZ\", amount=100, order_type=\"Buy\"):\n    \"\"\"Apps: trading_bot. Retrieve current stock information, place an order at the reported price, and fetch its details. Args: symbol is the ticker, amount is the share quantity, and order_type is the order side. Returns: stock information, order result, and order details when an order ID is available.\"\"\"\n    stock_info = apis.trading_bot.get_stock_info(symbol=symbol)\n    price = stock_info.get(\"price\") if isinstance(stock_info, dict) else None\n    if price is None:\n        return {\"stock_info\": stock_info, \"order\": None, \"order_details\": None}\n    order = apis.trading_bot.place_order(\n        order_type=order_type, symbol=symbol, price=price, amount=amount\n    )\n    order_id = order.get(\"order_id\") if isinstance(order, dict) else None\n    details = (\n        apis.trading_bot.get_order_details(order_id=order_id)\n        if order_id is not None\n        else None\n    )\n    return {\"stock_info\": stock_info, \"order\": order, \"order_details\": details}",
+    "asi_verified": true
+  }
+]

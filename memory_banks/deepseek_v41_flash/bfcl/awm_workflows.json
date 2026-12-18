@@ -1,0 +1,335 @@
+[
+  {
+    "name": "nearest_airport_flight_cost_lookup",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when a user wants to find the closest airport to a given city and then get flight pricing between two cities/airports for a specific date and class.",
+    "steps": [
+      "Step 1: List available airports or resolve the origin city to its nearest airport using the travel booking app.",
+      "Step 2: Resolve the destination city to its nearest airport using the same nearest-airport lookup.",
+      "Step 3: Query the flight cost using the resolved origin and destination airport codes, the requested travel date, and the requested travel class.",
+      "Step 4: Summarize the nearest airport and flight cost for the user."
+    ],
+    "example_apis": [
+      "apis.travel_booking.list_all_airports",
+      "apis.travel_booking.get_nearest_airport_by_city",
+      "apis.travel_booking.get_flight_cost"
+    ]
+  },
+  {
+    "name": "travel_account_auth_and_balance_check",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when a user needs to authenticate to a travel account, verify login status, and retrieve credit card balance information for a linked card.",
+    "steps": [
+      "Step 1: Check the current travel account login status.",
+      "Step 2: Authenticate using the provided client credentials, refresh token, grant type, and user name details to obtain an access token.",
+      "Step 3: Re-check login status to confirm authentication succeeded.",
+      "Step 4: Retrieve the credit card balance using the access token and the specified card identifier.",
+      "Step 5: Report the account status and balance to the user."
+    ],
+    "example_apis": [
+      "apis.travel_booking.travel_get_login_status",
+      "apis.travel_booking.authenticate_travel",
+      "apis.travel_booking.get_credit_card_balance"
+    ]
+  },
+  {
+    "name": "purchase_average_calculation",
+    "apps": [
+      "math_api"
+    ],
+    "description": "Use when a user provides a list of recent purchase amounts and asks for the average or mean spend.",
+    "steps": [
+      "Step 1: Collect the list of numeric purchase amounts from the user.",
+      "Step 2: Call the math mean utility with the list of numbers.",
+      "Step 3: Return the computed average to the user."
+    ],
+    "example_apis": [
+      "apis.math_api.mean"
+    ]
+  },
+  {
+    "name": "inspect_directory_and_hidden_files",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Use when the user asks for a complete listing of the current directory, including hidden files and directories.",
+    "steps": [
+      "Step 1: Get the current working directory with pwd().",
+      "Step 2: List directory contents including hidden entries using ls(a=True).",
+      "Step 3: If needed, also list non-hidden entries with ls(a=False) to distinguish visible from hidden items.",
+      "Step 4: Summarize the directory contents, explicitly noting any hidden files or directories."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.ls"
+    ]
+  },
+  {
+    "name": "locate_read_and_relay_file_contents",
+    "apps": [
+      "gorilla_file_system",
+      "message_api"
+    ],
+    "description": "Use when the user wants to find a specific file anywhere under the current directory, read its contents, and send those contents to another user via messaging.",
+    "steps": [
+      "Step 1: Search recursively for the target file by name using find(path='.', name='<filename>').",
+      "Step 2: Change into the directory containing the file with cd(folder='<parent_folder>').",
+      "Step 3: Read the file contents with cat(file_name='<filename>').",
+      "Step 4: Log in to the messaging app as the requesting user with message_login(user_id='<sender_id>').",
+      "Step 5: Send the file contents verbatim to the recipient with send_message(receiver_id='<receiver_id>', message='<file_contents>')."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.find",
+      "apis.gorilla_file_system.cd",
+      "apis.gorilla_file_system.cat",
+      "apis.message_api.message_login",
+      "apis.message_api.send_message"
+    ]
+  },
+  {
+    "name": "copy_file_preserving_original_and_notify",
+    "apps": [
+      "gorilla_file_system",
+      "message_api"
+    ],
+    "description": "Use when the user wants to copy a file into another directory while keeping the original in place, optionally inspect the file, and then notify a user about the completed work.",
+    "steps": [
+      "Step 1: Navigate to the source directory with cd(folder='<source_folder>') and confirm the file exists using ls(a=True).",
+      "Step 2: Copy the file to the destination directory with cp(source='<filename>', destination='<destination_folder>'), which preserves the original.",
+      "Step 3: Optionally navigate to the destination with cd(folder='<destination_folder>') and verify the copy using ls(a=True).",
+      "Step 4: If the user asks to inspect the file, read its ending with tail(file_name='<filename>') or full contents with cat(file_name='<filename>').",
+      "Step 5: Check messaging login status with message_get_login_status(), log in if needed with message_login(user_id='<sender_id>'), then send the update with send_message(receiver_id='<receiver_id>', message='<status_message>')."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.cd",
+      "apis.gorilla_file_system.ls",
+      "apis.gorilla_file_system.cp",
+      "apis.gorilla_file_system.tail",
+      "apis.message_api.message_get_login_status",
+      "apis.message_api.message_login",
+      "apis.message_api.send_message"
+    ]
+  },
+  {
+    "name": "stock_lookup_and_watchlist_add",
+    "apps": [
+      "trading_bot"
+    ],
+    "description": "When the user asks about a company's stock price or wants to track a stock, resolve the company name to a ticker symbol, fetch its current quote, and optionally add it to the watchlist.",
+    "steps": [
+      "Step 1: Verify trading_bot login status with trading_get_login_status.",
+      "Step 2: Resolve the company name to a ticker symbol using get_symbol_by_name with the user-provided company name.",
+      "Step 3: Fetch current price and metrics for the resolved symbol using get_stock_info.",
+      "Step 4: If the user wants to track it, call add_to_watchlist with the resolved symbol.",
+      "Step 5: Confirm the result and, if requested, return the updated watchlist via get_watchlist."
+    ],
+    "example_apis": [
+      "apis.trading_bot.trading_get_login_status",
+      "apis.trading_bot.get_symbol_by_name",
+      "apis.trading_bot.get_stock_info",
+      "apis.trading_bot.add_to_watchlist",
+      "apis.trading_bot.get_watchlist"
+    ]
+  },
+  {
+    "name": "watchlist_review_and_detailed_report",
+    "apps": [
+      "trading_bot"
+    ],
+    "description": "When the user wants to review their watchlist or get a detailed report on a specific watchlist stock (price, percent change, volume, moving averages).",
+    "steps": [
+      "Step 1: Retrieve the current watchlist with get_watchlist.",
+      "Step 2: Identify the target stock (e.g., the first entry or a user-specified symbol) from the watchlist.",
+      "Step 3: Fetch detailed stock information for that symbol using get_stock_info.",
+      "Step 4: Summarize the price, percent change, trading volume, and moving averages for the user."
+    ],
+    "example_apis": [
+      "apis.trading_bot.get_watchlist",
+      "apis.trading_bot.get_stock_info"
+    ]
+  },
+  {
+    "name": "remove_stock_and_notify_contact",
+    "apps": [
+      "trading_bot",
+      "message_api"
+    ],
+    "description": "When the user wants to drop a stock from their watchlist and notify a contact about the portfolio change, then review or clean up sent messages.",
+    "steps": [
+      "Step 1: Verify trading_bot login status with trading_get_login_status.",
+      "Step 2: Resolve the company name to a symbol with get_symbol_by_name and confirm it is on the watchlist via get_watchlist.",
+      "Step 3: Remove the stock using remove_stock_from_watchlist and re-fetch get_watchlist to confirm removal.",
+      "Step 4: Verify message_api login status with message_get_login_status.",
+      "Step 5: Resolve the recipient (by user ID or name via get_user_id) and send the notification with send_message.",
+      "Step 6: Review sent messages with view_messages_sent and, if requested, delete a specific message with delete_message."
+    ],
+    "example_apis": [
+      "apis.trading_bot.trading_get_login_status",
+      "apis.trading_bot.get_symbol_by_name",
+      "apis.trading_bot.get_watchlist",
+      "apis.trading_bot.remove_stock_from_watchlist",
+      "apis.message_api.message_get_login_status",
+      "apis.message_api.get_user_id",
+      "apis.message_api.send_message",
+      "apis.message_api.view_messages_sent",
+      "apis.message_api.delete_message"
+    ]
+  },
+  {
+    "name": "travel_document_verification_and_flight_booking",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when a user wants to verify traveler identity/passport details, estimate flight cost between cities, set a trip budget, and book a flight within that budget using a saved payment card.",
+    "steps": [
+      "Step 1: Verify the traveler's personal details (first name, last name, date of birth, passport number) using the travel verification API; if verification fails, report the exact reason and ask for corrected details.",
+      "Step 2: Resolve the nearest airports for the origin and destination cities, then query flight cost for the requested travel date and class.",
+      "Step 3: Set the user's trip budget using their access token and the requested budget limit.",
+      "Step 4: Retrieve the user's saved credit cards, compare flight costs across available travel classes, and book the flight in the class that stays within budget using the selected card.",
+      "Step 5: If any booking detail may have been overlooked, check message login status and search sent messages for relevant trip keywords to recover context."
+    ],
+    "example_apis": [
+      "apis.travel_booking.verify_traveler_information",
+      "apis.travel_booking.get_nearest_airport_by_city",
+      "apis.travel_booking.get_flight_cost",
+      "apis.travel_booking.set_budget_limit",
+      "apis.travel_booking.get_all_credit_cards",
+      "apis.travel_booking.book_flight"
+    ]
+  },
+  {
+    "name": "budget_constrained_flight_selection",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when a user is flexible on travel class but wants a flight booked within a specified budget, requiring cost comparison across classes before booking.",
+    "steps": [
+      "Step 1: Determine origin and destination airports from the user's city names.",
+      "Step 2: Query flight costs for the same route and date across economy, business, and first class.",
+      "Step 3: Select the best available class whose cost does not exceed the user's budget limit.",
+      "Step 4: Book the selected flight using the user's access token and saved card ID.",
+      "Step 5: Confirm the booking details and note the chosen class and cost relative to budget."
+    ],
+    "example_apis": [
+      "apis.travel_booking.get_nearest_airport_by_city",
+      "apis.travel_booking.get_flight_cost",
+      "apis.travel_booking.book_flight"
+    ]
+  },
+  {
+    "name": "recover_trip_context_from_sent_messages",
+    "apps": [
+      "message_api"
+    ],
+    "description": "Use when trip or booking details may be missing or overlooked and the assistant needs to recover recent user-sent context about the trip from the messaging app.",
+    "steps": [
+      "Step 1: Check the messaging app login status to ensure sent messages are accessible.",
+      "Step 2: View the user's sent messages to identify recent trip-related conversations.",
+      "Step 3: Search sent messages using trip-relevant keywords such as destination city, origin city, flight, budget, and travel.",
+      "Step 4: Summarize any recovered details and use them to fill gaps in the travel booking workflow."
+    ],
+    "example_apis": [
+      "apis.message_api.message_get_login_status",
+      "apis.message_api.view_messages_sent",
+      "apis.message_api.search_messages"
+    ]
+  },
+  {
+    "name": "archive_file_and_announce",
+    "apps": [
+      "gorilla_file_system",
+      "posting_api"
+    ],
+    "description": "Use when a user wants to locate a file, move it into an archive directory for safekeeping, review a summary file, and then announce the archival achievement on social media with a follow-up comment.",
+    "steps": [
+      "Step 1: Inspect the current working directory with pwd and ls, then search for the target file using find (optionally scoped to a path).",
+      "Step 2: Navigate into the containing directory with cd, verify the file exists, and move it into the archive directory using mv.",
+      "Step 3: Change into the archive directory and list its contents to confirm the file was moved successfully.",
+      "Step 4: Return to the parent directory, read the summary file with cat, and sort its contents alphabetically with sort.",
+      "Step 5: Check social media login status, authenticate with the provided credentials, and post a tweet describing the completed archival task with relevant hashtags.",
+      "Step 6: Add a supportive comment underneath the newly created post to reinforce the achievement."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.ls",
+      "apis.gorilla_file_system.find",
+      "apis.gorilla_file_system.cd",
+      "apis.gorilla_file_system.mv",
+      "apis.gorilla_file_system.cat",
+      "apis.gorilla_file_system.sort",
+      "apis.posting_api.posting_get_login_status",
+      "apis.posting_api.authenticate_twitter",
+      "apis.posting_api.post_tweet"
+    ]
+  },
+  {
+    "name": "create_project_directory_and_inspect_goals",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Use when a user wants to open an existing project folder, create a new subdirectory inside it, then find and display files whose names contain a given keyword.",
+    "steps": [
+      "Step 1: Print the current working directory and list its contents to orient yourself.",
+      "Step 2: Change into the specified project folder with cd and verify the new working directory.",
+      "Step 3: Create the requested new directory inside the project folder using mkdir and list contents to confirm creation.",
+      "Step 4: Search within the current directory for files whose names contain the target keyword using find.",
+      "Step 5: Read and output the full contents of the first matching file using cat."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.ls",
+      "apis.gorilla_file_system.cd",
+      "apis.gorilla_file_system.mkdir",
+      "apis.gorilla_file_system.find",
+      "apis.gorilla_file_system.cat"
+    ]
+  },
+  {
+    "name": "analyze_logs_and_share_diff",
+    "apps": [
+      "gorilla_file_system",
+      "posting_api"
+    ],
+    "description": "Use when a user wants to extract keyword-matching lines from a log file, compare it against a previous log to identify deviations, and share the verbatim diff results on social media with a follow-up comment.",
+    "steps": [
+      "Step 1: List the working directory contents and use grep to extract lines containing the target keyword from the current log file.",
+      "Step 2: Optionally read the full log with cat to provide context around the matched lines.",
+      "Step 3: Compare the current log against the previous log file using diff to surface deviations or novel findings.",
+      "Step 4: Authenticate to the social media account with the provided username and password.",
+      "Step 5: Post the verbatim diff output as the body of a new tweet for peer review.",
+      "Step 6: Add a supportive comment underneath the posted tweet."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.ls",
+      "apis.gorilla_file_system.grep",
+      "apis.gorilla_file_system.cat",
+      "apis.gorilla_file_system.diff",
+      "apis.posting_api.authenticate_twitter",
+      "apis.posting_api.post_tweet",
+      "apis.posting_api.comment"
+    ]
+  },
+  {
+    "name": "conditional_flight_booking_with_currency_check",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when the user asks to estimate a flight cost, convert it to another currency for budgeting, and conditionally book the flight only if the cost is below a stated threshold.",
+    "steps": [
+      "Step 1: Retrieve the flight cost estimate using the origin, destination, travel date, and travel class from the request.",
+      "Step 2: Convert the estimated cost from the source currency to the target currency using the exchange-rate API.",
+      "Step 3: Compare the converted or original cost against the user's threshold; if it is under the threshold, proceed to book the flight with the provided access token, card ID, and flight details.",
+      "Step 4: Report the estimate, converted amount, threshold decision, and booking confirmation details to the user."
+    ],
+    "example_apis": [
+      "apis.travel_booking.get_flight_cost",
+      "apis.travel_booking.compute_exchange_rate",
+      "apis.travel_booking.book_flight"
+    ]
+  }
+]

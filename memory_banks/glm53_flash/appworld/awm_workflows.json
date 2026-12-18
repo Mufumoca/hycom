@@ -1,0 +1,366 @@
+[
+  {
+    "name": "sum_bills_from_directory",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when the user asks for the total cost of a category of bills (e.g., internet, cable) stored as files in a directory like \"~/bills/\" for a given year. Requires authenticating to file_system, listing the directory, filtering files by category and year, parsing monetary amounts from each file, and summing them.",
+    "steps": [
+      "Step 1: Retrieve the file_system account password via apis.supervisor.show_account_passwords() and log in with apis.file_system.login(username=<user_email>, password=<password>) to obtain an access token. Do not attempt file_system calls without a token (results in 401).",
+      "Step 2: List the bills directory with apis.file_system.show_directory(directory_path=\"~/bills\", access_token=<token>) to discover available files and sub-directories.",
+      "Step 3: Filter the file list to those matching the requested bill category (e.g., substring like <bill_category> in the filename/path) and the target year (<year>). Use exact file paths as returned by show_directory; do not guess filenames (e.g., appending day suffixes like -01 causes 422 errors).",
+      "Step 4: For each matching file, call apis.file_system.show_file(file_path=<file_path>, access_token=<token>) and extract the amount using a regex on the bill's total field (e.g., r\"Total Amount => \\$([\\d,]+(?:\\.\\d+)?)\"), stripping commas before converting to float.",
+      "Step 5: Sum the parsed amounts and return/submit the total via apis.supervisor.complete_task(answer=<total>)."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "organize_photos_into_subdirectories",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when the user asks to organize files (e.g., vacation photos) in a directory like \"~/photographs/vacations/\" into sub-directories named after categories or spots, where the mapping from files to categories is determined by file metadata such as creation date (e.g., files created in <month_1> belong to <category_1>, <month_2> to <category_2>, and the rest to <default_category>).",
+    "steps": [
+      "Step 1: Retrieve the file_system password via apis.supervisor.show_account_passwords() and log in with apis.file_system.login(username=<user_email>, password=<password>) to get an access token.",
+      "Step 2: List the source directory with apis.file_system.show_directory(directory_path=<source_directory>, access_token=<token>) to enumerate all files to be organized.",
+      "Step 3: For each file, inspect its metadata (e.g., creation date) using apis.file_system.show_file(file_path=<file_path>, access_token=<token>) and map it to its category according to the user's rules (files from <month_1> -> <category_1>, <month_2> -> <category_2>, others -> <default_category>).",
+      "Step 4: For each category, create a sub-directory with apis.file_system.create_directory(directory_path=<source_directory>/<category_name>, access_token=<token>) if it does not already exist.",
+      "Step 5: Move each file into its category sub-directory with apis.file_system.move_file(source_path=<file_path>, destination_path=<source_directory>/<category_name>/<original_filename>, access_token=<token>), preserving original file names.",
+      "Step 6: Verify the resulting directory structure and finish with apis.supervisor.complete_task()."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "file_system.create_directory",
+      "file_system.move_file",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "authenticated_file_system_access",
+    "apps": [
+      "file_system"
+    ],
+    "description": "A reusable preamble for any file_system task: obtain credentials from the supervisor, log in to get an access token, and pass the token to all subsequent file_system API calls. All file_system read/write endpoints require a valid access token; calling them without one returns 401.",
+    "steps": [
+      "Step 1: Call apis.supervisor.show_account_passwords() and select the password for the \"file_system\" account.",
+      "Step 2: Call apis.file_system.login(username=<user_email>, password=<password>) to obtain an access token; if login fails with 401, re-check the username and password values.",
+      "Step 3: Pass access_token=<token> to every subsequent file_system API call (show_directory, show_file, create_directory, move_file, etc.).",
+      "Step 4: If an API call's behavior is unclear, consult apis.api_docs.show_api_doc(app_name=\"file_system\", api_name=<api_name>) to confirm parameter names (e.g., directory_path vs path) before calling."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "api_docs.show_api_doc",
+      "file_system.show_directory"
+    ]
+  },
+  {
+    "name": "split_shared_bill_from_receipt",
+    "apps": [
+      "file_system",
+      "phone",
+      "venmo"
+    ],
+    "description": "Use when a bill or shared expense receipt is stored in the file system and its cost must be split equally among contacts (e.g., roommates) via payment requests with a description note.",
+    "steps": [
+      "Step 1: Log in to the required apps (phone, file_system, venmo) using credentials from the supervisor account passwords.",
+      "Step 2: Locate and read the bill receipt file in the file system to determine the total amount.",
+      "Step 3: Find the relevant contacts (e.g., roommates) using phone contact search filtered by relationship.",
+      "Step 4: Compute each person's equal share of the total amount.",
+      "Step 5: Create a Venmo payment request to each contact for their share, with the specified description note.",
+      "Step 6: Verify all requests were created successfully and complete the task."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "phone.login",
+      "file_system.login",
+      "venmo.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "phone.search_contacts",
+      "phone.show_contact_relationships",
+      "venmo.create_payment_request",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "find_contacts_by_relationship",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when a task requires identifying contacts tied to a specific relationship (e.g., roommates, family, coworkers) before acting on them in another app.",
+    "steps": [
+      "Step 1: Log in to the phone app with the user's credentials.",
+      "Step 2: Retrieve contact relationships to understand how contacts are labeled.",
+      "Step 3: Search contacts filtered by the target relationship to get their names and IDs.",
+      "Step 4: Return the list of matching contacts for use in downstream actions (payments, messages, etc.)."
+    ],
+    "example_apis": [
+      "phone.login",
+      "phone.show_contact_relationships",
+      "phone.search_contacts",
+      "phone.show_contacts"
+    ]
+  },
+  {
+    "name": "authenticate_apps_before_workflow",
+    "apps": [
+      "file_system",
+      "phone"
+    ],
+    "description": "Use at the start of any multi-app workflow: fetch account passwords from the supervisor and log in to each required app to obtain access tokens, avoiding 401 errors.",
+    "steps": [
+      "Step 1: Call the supervisor to show account passwords for the user.",
+      "Step 2: For each app needed by the task, look up its login API doc if needed.",
+      "Step 3: Log in to each app with the correct username and password to obtain access tokens.",
+      "Step 4: Store the access tokens and pass them to all subsequent API calls."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "api_docs.show_api_doc",
+      "phone.login",
+      "file_system.login"
+    ]
+  },
+  {
+    "name": "backup_spotify_library_to_csv",
+    "apps": [
+      "spotify",
+      "file_system"
+    ],
+    "description": "Use when the user wants to export a consolidated, deduplicated list of all songs from their Spotify song, album, and playlist libraries into a CSV file in the file system, with configurable headers and artist separators.",
+    "steps": [
+      "Step 1: Retrieve the Spotify account password via apis.supervisor.show_account_passwords and log in with apis.spotify.login to get an access token.",
+      "Step 2: Paginate through apis.spotify.show_song_library, show_album_library, and show_playlist_library (loop page_index until an empty page is returned) to collect all library entries.",
+      "Step 3: Build a deduplicated song map keyed by song_id; for songs only referenced inside albums or playlists, fetch full details with apis.spotify.show_song to get title and artist names.",
+      "Step 4: Format the data as CSV text with the requested headers (e.g., <header_columns>) and join multiple artists with the requested separator (e.g., <artist_separator>), quoting titles that contain commas or quotes.",
+      "Step 5: Log in to the file system (apis.file_system.login), create the target directory if needed with apis.file_system.create_directory, and write the CSV using apis.file_system.create_file with the file_path parameter (directory_path + file_name combined).",
+      "Step 6: Verify the file contents with apis.file_system.show_file before completing the task."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.spotify.login",
+      "apis.spotify.show_song_library",
+      "apis.spotify.show_album_library",
+      "apis.spotify.show_playlist_library",
+      "apis.spotify.show_song",
+      "apis.file_system.login",
+      "apis.file_system.create_directory",
+      "apis.file_system.create_file",
+      "apis.file_system.show_file"
+    ]
+  },
+  {
+    "name": "delete_spotify_account_after_backup",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use when the user asks to terminate/delete their Spotify account, optionally after completing a backup or export of their data first.",
+    "steps": [
+      "Step 1: Complete any prerequisite data backup/export steps before deletion, since account deletion is irreversible.",
+      "Step 2: Retrieve the Spotify account password from apis.supervisor.show_account_passwords and authenticate with apis.spotify.login to obtain an access token.",
+      "Step 3: Call apis.spotify.delete_account with the access token to terminate the account.",
+      "Step 4: Confirm deletion succeeded and finish with apis.supervisor.complete_task."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.spotify.login",
+      "apis.spotify.delete_account",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "explore_api_docs_before_execution",
+    "apps": [
+      "spotify",
+      "file_system"
+    ],
+    "description": "Use at the start of any multi-app task to discover available endpoints and their exact parameter schemas, avoiding validation and authorization errors (e.g., missing access tokens or wrong parameter names like file_path vs directory_path).",
+    "steps": [
+      "Step 1: List available endpoints with apis.api_docs.show_api_descriptions for each app involved (e.g., <app_name>).",
+      "Step 2: Inspect detailed schemas with apis.api_docs.show_api_doc for each endpoint you plan to call, noting required parameters and authentication requirements.",
+      "Step 3: Note that file_system endpoints require their own access token from apis.file_system.login, separate from the Spotify token.",
+      "Step 4: Proceed with the task using the verified parameter names and authentication flow."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.spotify.login",
+      "apis.file_system.login"
+    ]
+  },
+  {
+    "name": "delete_spam_messages_from_number",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when the user wants to delete all text and/or voice messages from a specific spam phone number.",
+    "steps": [
+      "Step 1: Fetch account passwords via apis.supervisor.show_account_passwords and find the phone account password.",
+      "Step 2: Log in with apis.phone.login using the user's <username_or_phone> and the phone password to get an access_token.",
+      "Step 3: Paginate through apis.phone.search_text_messages with phone_number=<spam_number> collecting all message IDs until an empty page.",
+      "Step 4: Paginate through apis.phone.search_voice_messages with phone_number=<spam_number> collecting all voice message IDs until an empty page.",
+      "Step 5: Call apis.phone.delete_text_message for each collected text_message_id and apis.phone.delete_voice_message for each voice_message_id.",
+      "Step 6: Verify deletions and finish with apis.supervisor.complete_task."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login",
+      "apis.phone.search_text_messages",
+      "apis.phone.search_voice_messages",
+      "apis.phone.delete_text_message",
+      "apis.phone.delete_voice_message",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "search_and_collect_messages_by_contact",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when the user wants to find or aggregate all messages (text or voice) associated with a contact or phone number before acting on them.",
+    "steps": [
+      "Step 1: Optionally resolve a contact name to a number with apis.phone.search_contacts or list threads with apis.phone.show_text_message_threads.",
+      "Step 2: Log in via apis.phone.login with <username_or_phone> and the phone password from apis.supervisor.show_account_passwords.",
+      "Step 3: Loop over page_index starting at 0, calling apis.phone.search_text_messages (and/or search_voice_messages) filtered by <phone_number> with a fixed page_limit.",
+      "Step 4: Accumulate results into a list and stop when a page returns empty; return the collected messages."
+    ],
+    "example_apis": [
+      "apis.phone.search_contacts",
+      "apis.phone.show_text_message_threads",
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login",
+      "apis.phone.search_text_messages",
+      "apis.phone.search_voice_messages"
+    ]
+  },
+  {
+    "name": "authenticate_phone_app",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use as a prerequisite sub-workflow whenever any phone API requiring an access token must be called.",
+    "steps": [
+      "Step 1: Check the phone API docs with apis.api_docs.show_api_doc(app_name='phone', api_name='login') to confirm required parameters.",
+      "Step 2: Retrieve credentials with apis.supervisor.show_account_passwords and select the password for account_name == 'phone'.",
+      "Step 3: Call apis.phone.login with username=<username_or_phone> and the retrieved password; extract and store access_token for subsequent calls. If login fails with 401, retry with an alternate valid username (e.g., phone number vs email)."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_doc",
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login"
+    ]
+  },
+  {
+    "name": "reply_to_text_with_note_content",
+    "apps": [
+      "phone",
+      "simple_note"
+    ],
+    "description": "Use when a contact has requested information (e.g., recommendations, a list) via text message and the content lives in a Simple Note note; find the note and reply by text.",
+    "steps": [
+      "Step 1: Log in to phone and simple_note apps using credentials from the supervisor's account passwords.",
+      "Step 2: Search phone contacts to find the requester's phone number by name.",
+      "Step 3: Search Simple Note notes with a relevant query and open the matching note to extract the requested content (e.g., <list_of_items>).",
+      "Step 4: Optionally search text messages with the contact to confirm the exact request.",
+      "Step 5: Send a text message to the contact's phone number containing the comma-separated content from the note.",
+      "Step 6: Mark the task complete via the supervisor."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login",
+      "apis.simple_note.login",
+      "apis.phone.search_contacts",
+      "apis.simple_note.search_notes",
+      "apis.simple_note.show_note",
+      "apis.phone.search_text_messages",
+      "apis.phone.send_text_message",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "split_bill_and_request_venmo_payments",
+    "apps": [
+      "simple_note",
+      "venmo",
+      "phone"
+    ],
+    "description": "Use when the user paid a full group bill, recorded individual shares in a Simple Note, and needs Venmo payment requests sent to those who have not yet paid, with a given description.",
+    "steps": [
+      "Step 1: Log in to simple_note and venmo using credentials from the supervisor's account passwords.",
+      "Step 2: Search Simple Note notes and open the note containing the bill split to get each person's name and share amount (<person_name>: <amount>).",
+      "Step 3: Paginate through all Venmo transactions to identify who has already sent their share (matching the payment description and receiver being the user).",
+      "Step 4: Compute the set of people who still owe money and their amounts.",
+      "Step 5: For each person who owes, look up their Venmo user (via search_users or phone contacts) and create a payment request with their share and the description '<payment_description>'.",
+      "Step 6: Mark the task complete via the supervisor."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.simple_note.login",
+      "apis.simple_note.search_notes",
+      "apis.simple_note.show_note",
+      "apis.venmo.login",
+      "apis.venmo.show_transactions",
+      "apis.venmo.search_users",
+      "apis.phone.login",
+      "apis.phone.search_contacts",
+      "apis.venmo.create_payment_request"
+    ]
+  },
+  {
+    "name": "authenticate_apps_before_api_calls",
+    "apps": [
+      "phone",
+      "simple_note",
+      "venmo"
+    ],
+    "description": "Reusable prerequisite sub-workflow: before calling any app API, obtain credentials and log in to each required app to get a valid access token; avoids 401 errors seen in training.",
+    "steps": [
+      "Step 1: Fetch account credentials with apis.supervisor.show_account_passwords and map account names to passwords.",
+      "Step 2: For each app needed by the task (e.g., <app_name>), call its login API with the correct username and password.",
+      "Step 3: Extract the access_token from each login response and pass it as access_token to all subsequent API calls for that app.",
+      "Step 4: If a 401 error occurs, re-check credentials and re-login before retrying the API call."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login",
+      "apis.simple_note.login",
+      "apis.venmo.login"
+    ]
+  },
+  {
+    "name": "like_and_comment_recent_received_payments",
+    "apps": [
+      "phone",
+      "venmo"
+    ],
+    "description": "Use when the user wants to like and/or comment on Venmo payments received from friends within a recent <time_window> (e.g., last 7 days including today).",
+    "steps": [
+      "Step 1: Look up the venmo API docs (show_api_descriptions / show_api_doc) to confirm the correct transaction-listing and interaction APIs; note that a 'show_received_payments' API may not exist, so use show_transactions with appropriate filters.",
+      "Step 2: Retrieve the venmo account password via apis.supervisor.show_account_passwords() and log in with apis.venvenmo.login(username=<username>, password=<password>) to get an access_token.",
+      "Step 3: Log in to the phone app with apis.phone.login(username=<phone_username>, password=<phone_password>) to get a phone access_token (phone and venmo credentials differ; reusing one token for the other app causes 401 errors).",
+      "Step 4: Paginate through apis.phone.search_contacts(access_token=<phone_token>) to build the full set of friends (first_name + last_name).",
+      "Step 5: Paginate through apis.venmo.show_transactions(access_token=<venmo_token>, direction=\"received\", min_created_at=<start_date>) and filter transactions whose sender is in the friends set and whose created_at falls within <time_window>.",
+      "Step 6: For each matching transaction, call apis.venmo.like_transaction and apis.venmo.create_transaction_comment with comment text <comment_text>.",
+      "Step 7: Call apis.supervisor.complete_task to finish."
+    ],
+    "example_apis": [
+      "apis.venmo.login",
+      "apis.phone.login",
+      "apis.phone.search_contacts",
+      "apis.venmo.show_transactions",
+      "apis.venmo.like_transaction",
+      "apis.venmo.create_transaction_comment",
+      "apis.supervisor.complete_task"
+    ]
+  }
+]

@@ -1,0 +1,9 @@
+scope,n_tasks,codeact_acc_pct,raw_plus_iter_acc_pct,hycom_wo_iter_acc_pct,hycom_full_acc_pct,synergy_interaction_pp,cluster_signflip_p
+gpt_6_luna_pure_test_498_v1,498,60.24,61.04,66.67,71.29,3.82,0.1884883188447148
+gpt_6_luna_pure_test_498_v2_clean,498,60.24,58.03,53.21,62.65,11.65,6.610701217260851e-06
+gpt_6_luna_matched_180_v1,180,57.22,61.11,63.33,68.33,1.11,0.9148258913739937
+gpt_6_luna_matched_180_v2_clean,180,57.22,56.11,50.56,61.11,11.67,0.011986082297426037
+deepseek_v4_1_flash_test180_v2_clean,180,59.44,56.67,68.33,70.56,5.0,0.30051642091711983
+glm_5_3_flash_test180_v2_clean,180,53.33,55.0,63.33,65.0,0.0,1.0
+three_backbone_matched_540_v2_clean,540,56.67,55.93,60.74,65.56,5.56,0.03523121070688259
+three_backbone_all_858_v2_clean,858,58.62,57.11,58.51,64.8,7.81,0.00012710560026193044

@@ -1,0 +1,239 @@
+[
+  {
+    "app": "gorilla_file_system",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use pwd() and ls() to orient before any file operation.",
+      "Use find(path='<dir>', name='<substring>') to locate files; path defaults to current directory if omitted.",
+      "Use cd(folder='<name>') to change directory; folder is a required argument.",
+      "Use mkdir(dir_name='<name>') to create a directory in the current working directory.",
+      "Use mv(source='<file>', destination='<dir>') to move a file into a directory.",
+      "Use cat(file_name='<file>') to display file contents.",
+      "Use sort(file_name='<file>') to sort file contents alphabetically.",
+      "Use grep(file_name='<file>', pattern='<text>') to extract matching lines."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling cd() without the required 'folder' argument raises TypeError: missing a required argument: 'folder'. -> Fix: Always pass folder='<name>' to cd(); consult api_docs.show_api_doc for exact parameter names.",
+      "Pitfall: Assuming a file is in the current directory without verifying; find may need an explicit path. -> Fix: Run pwd() and ls() first, then use find(path='<dir>', name='<substring>') to locate the file before moving or reading it.",
+      "Pitfall: Using inconsistent parameter names (e.g., path vs folder vs dir_name) across APIs. -> Fix: Check api_docs.show_api_doc(app_name='gorilla_file_system', api_name='<api>') to confirm required argument names before calling.",
+      "Pitfall: Moving a file without confirming the destination directory exists. -> Fix: Verify the destination with ls() or create it with mkdir(dir_name='<name>') before calling mv().",
+      "Pitfall: Losing track of working directory after cd, causing subsequent relative operations to fail. -> Fix: After every cd, call pwd() and ls() to confirm location before continuing."
+    ],
+    "verified_invariants": [
+      "cd requires the 'folder' keyword argument.",
+      "mkdir requires the 'dir_name' keyword argument.",
+      "mv requires both 'source' and 'destination' arguments.",
+      "cat and sort require the 'file_name' argument.",
+      "find accepts optional 'path' and required 'name' arguments.",
+      "grep requires 'file_name' and 'pattern' arguments.",
+      "pwd() and ls() take no arguments and are safe orientation calls.",
+      "File operations are relative to the current working directory; verify with pwd() after cd."
+    ]
+  },
+  {
+    "app": "math_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 2,
+    "api_patterns": [
+      "math_api.mean(numbers=[...]) is used to compute the arithmetic mean of a list of numeric values.",
+      "The numbers parameter must be a list of numbers (int or float); it can include values extracted from other API responses (e.g., stock price, volume, MA5, MA20).",
+      "math_api.mean returns a dictionary with a 'result' key containing the computed mean.",
+      "Before calling math_api.mean, ensure the input list is non-empty and contains only numeric values.",
+      "When combining with other apps, first retrieve the required data (e.g., stock_info) and then pass the relevant fields as a list to math_api.mean."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Passing a non-list or a list containing non-numeric values (e.g., strings, None) to math_api.mean -> Fix: Validate that all elements are numbers and the input is a list before calling.",
+      "Pitfall: Calling math_api.mean with an empty list -> Fix: Check that the list is non-empty; if empty, handle the error or skip the calculation.",
+      "Pitfall: Assuming math_api.mean returns a scalar directly instead of a dictionary -> Fix: Access the result via the 'result' key (e.g., avg['result']).",
+      "Pitfall: Using math_api.mean without first verifying the API documentation (e.g., parameter name 'numbers') -> Fix: Always inspect the API doc via apis.api_docs.show_api_doc(app_name='math_api', api_name='mean') to confirm parameter names and types.",
+      "Pitfall: Forgetting to import or reference the math_api app correctly (e.g., using apis.math_api.mean) -> Fix: Ensure the app is available and call it as apis.math_api.mean."
+    ],
+    "verified_invariants": [
+      "math_api.mean requires a parameter named 'numbers' which must be a list of numeric values.",
+      "The return value of math_api.mean is a dictionary containing at least the key 'result' with the computed mean.",
+      "The mean is computed as the sum of the numbers divided by the count of numbers.",
+      "math_api.mean can be used in multi-turn tasks after gathering data from other apps (e.g., trading_bot.get_stock_info) in previous turns."
+    ]
+  },
+  {
+    "app": "message_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 2,
+    "api_patterns": [
+      "Check login state with message_get_login_status() before sending messages",
+      "Authenticate with message_login(user_id='USRxxx') using the user's stated ID",
+      "Send messages via send_message(receiver_id='USRxxx', message='...')",
+      "Retrieve sent history with view_messages_sent()",
+      "Login persists across turns within a session, so re-login is not always required if already authenticated",
+      "Use message_get_login_status() to verify session before send_message when login state is uncertain"
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling send_message without an active login session -> Fix: Call message_get_login_status() first and message_login(user_id=...) if not logged in",
+      "Pitfall: Assuming login from another app (e.g., trading_bot) carries over to message_api -> Fix: Each app has its own independent login state; explicitly check message_api login status",
+      "Pitfall: Passing wrong argument names to message APIs (e.g., using 'user' instead of 'user_id', or 'to' instead of 'receiver_id') -> Fix: Use exact parameter names user_id for login and receiver_id/message for send_message",
+      "Pitfall: Sending message before confirming the user's ID from the request -> Fix: Extract the explicit user_id and receiver_id from the user turn and pass them verbatim"
+    ],
+    "verified_invariants": [
+      "message_login requires user_id parameter (e.g., 'USR001')",
+      "send_message requires both receiver_id and message parameters",
+      "message_get_login_status returns current authentication state for message_api independently of other apps",
+      "view_messages_sent returns messages sent by the currently logged-in user",
+      "Login state is per-app; message_api login is separate from trading_bot or other app logins"
+    ]
+  },
+  {
+    "app": "posting_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Check login state before authenticating: call posting_get_login_status() first, then authenticate_twitter(username=..., password=...) only if not already logged in",
+      "authenticate_twitter(username='dr_smith', password='securePass123') establishes the session required for all subsequent posting operations",
+      "post_tweet(content='...', tags=['#Tag1', '#Tag2']) creates a tweet; tags is a list of hashtag strings",
+      "comment(tweet_id=<int>, comment_content='...') posts a comment on an existing tweet; tweet_id is an integer index (e.g., 0 for the first/just-created tweet)",
+      "Posting flow order: posting_get_login_status -> authenticate_twitter -> post_tweet -> comment(tweet_id=...) referencing the created tweet",
+      "Use api_docs.show_api_descriptions(app_name='posting_api') and show_api_doc to confirm exact parameter names before calling"
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling post_tweet or comment without first authenticating -> Fix: Always call posting_get_login_status() and authenticate_twitter(username, password) before any posting action",
+      "Pitfall: Passing tags as a plain string instead of a list -> Fix: Pass tags as a list of hashtag strings, e.g. tags=['#DataManagement', '#Efficiency']",
+      "Pitfall: Commenting with a wrong or missing tweet_id (e.g., guessing an id) -> Fix: Use the tweet_id returned/known from the post_tweet call (e.g., tweet_id=0 for the newly created tweet) and pass comment_content explicitly",
+      "Pitfall: Using wrong parameter names (e.g., 'content' vs 'text', 'comment_content' vs 'comment') -> Fix: Verify parameter names via api_docs.show_api_doc(app_name='posting_api', api_name=...) before calling",
+      "Pitfall: Attempting to comment before the tweet exists -> Fix: Sequence operations so post_tweet completes successfully before calling comment on its tweet_id"
+    ],
+    "verified_invariants": [
+      "A successful posting session requires prior authentication via authenticate_twitter with valid username and password",
+      "post_tweet accepts content (string) and tags (list of hashtag strings)",
+      "comment requires an integer tweet_id and a comment_content string",
+      "posting_get_login_status() is a safe read-only prerequisite check that does not mutate state",
+      "The comment must reference a tweet_id that exists (e.g., the id of the tweet just posted)"
+    ]
+  },
+  {
+    "app": "ticket_api",
+    "num_succ_traces": 2,
+    "num_fail_traces": 3,
+    "api_patterns": [
+      "Always call ticket_get_login_status() before any ticket_api operation to verify authentication.",
+      "If not logged in, call ticket_login() before proceeding with ticket operations.",
+      "Use get_user_tickets() to list tickets and obtain ticket_id for subsequent get_ticket(ticket_id=...) or close_ticket(ticket_id=...) calls.",
+      "Use get_ticket(ticket_id=...) to retrieve ticket details before attempting to resolve or close it.",
+      "Use close_ticket(ticket_id=...) to close an outstanding ticket; verify the ticket exists and is open first.",
+      "When creating a ticket, call create_ticket() with required fields; ensure login status is confirmed beforehand.",
+      "For multi-app tasks, check login status for each app separately (e.g., trading_get_login_status() and ticket_get_login_status())."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Attempting ticket operations without first checking ticket_get_login_status() -> Fix: Always call ticket_get_login_status() and if not logged in, call ticket_login() before any ticket API call.",
+      "Pitfall: Using a ticket_id without first retrieving the user's tickets via get_user_tickets() -> Fix: Call get_user_tickets() to obtain valid ticket_id values, then use get_ticket(ticket_id=...) or close_ticket(ticket_id=...).",
+      "Pitfall: Empty turn model response when asked to resolve a ticket (e.g., multi_turn_base_106 turn 4) -> Fix: After retrieving ticket details, explicitly call the appropriate resolution/close API (e.g., close_ticket) or provide a complete_turn message with the resolution; never leave a turn with no API call or message.",
+      "Pitfall: Assuming ticket_id from context without verification -> Fix: Always verify ticket existence and status via get_ticket(ticket_id=...) before acting on it.",
+      "Pitfall: Mixing up ticket_api and trading_bot login statuses -> Fix: Check each app's login status independently before calling its APIs."
+    ],
+    "verified_invariants": [
+      "ticket_get_login_status() must return logged-in before any ticket_api call that modifies or reads user-specific data.",
+      "get_user_tickets() returns a list of tickets with ticket_id fields that are valid for get_ticket and close_ticket.",
+      "close_ticket(ticket_id=...) requires a valid, existing ticket_id; it should be called only after confirming the ticket via get_ticket.",
+      "create_ticket() requires the user to be logged in; it returns a ticket object with a ticket_id.",
+      "Every user turn must result in either a successful API call or a complete_turn message; empty turns cause task failure."
+    ]
+  },
+  {
+    "app": "trading_bot",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Always call trading_get_login_status() before any trading_bot operation to verify authentication.",
+      "Resolve company names to ticker symbols via get_symbol_by_name(name='...') before calling get_stock_info or place_order.",
+      "Use get_stock_info(symbol='...') to fetch current price and metrics; use the returned price for market-rate orders.",
+      "Place orders with place_order(order_type='Buy'|'Sell', symbol='...', price=<current_price>, amount=<shares>).",
+      "Retrieve order details with get_order_details(order_id=<id>) after placing or cancelling an order.",
+      "Cancel orders with cancel_order(order_id=<id>); confirm cancellation by re-fetching get_order_details.",
+      "List watchlist via get_watchlist(); add stocks via add_to_watchlist(stock='<SYMBOL>').",
+      "Filter available stocks by sector using get_available_stocks(sector='Technology')."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling place_order without first resolving the company name to a ticker symbol -> Fix: Use get_symbol_by_name(name='...') to obtain the symbol, then pass it to place_order.",
+      "Pitfall: Placing a market-rate order without fetching the current price -> Fix: Call get_stock_info(symbol='...') first and use its price field in place_order.",
+      "Pitfall: Assuming an order was cancelled without verification -> Fix: After cancel_order(order_id=...), call get_order_details(order_id=...) to confirm the status changed.",
+      "Pitfall: Skipping login status check before trading operations -> Fix: Always call trading_get_login_status() at the start of any trading_bot interaction.",
+      "Pitfall: Using a company name directly in get_stock_info or place_order -> Fix: Resolve to symbol first via get_symbol_by_name; APIs expect ticker symbols, not full names.",
+      "Pitfall: Forgetting to check message_api login status before send_message in multi-app tasks -> Fix: Call message_get_login_status() before send_message(receiver_id=..., message=...)."
+    ],
+    "verified_invariants": [
+      "get_symbol_by_name returns a ticker symbol string that is accepted by get_stock_info and place_order.",
+      "place_order returns an object containing order_id and status fields.",
+      "cancel_order followed by get_order_details reflects the updated (cancelled) status.",
+      "get_watchlist returns a list of ticker symbols; add_to_watchlist(stock='<SYMBOL>') appends to it.",
+      "get_available_stocks(sector='...') returns stocks filtered by the given sector.",
+      "get_account_info returns balance and related account data.",
+      "Each app (trading_bot, message_api, ticket_api) has its own independent login status check."
+    ]
+  },
+  {
+    "app": "travel_booking",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "get_flight_cost(travel_from, travel_to, travel_date, travel_class) returns cost in USD; call before book_flight to check price threshold",
+      "compute_exchange_rate(base_currency, target_currency, value) for currency conversion of flight estimates",
+      "book_flight(access_token, card_id, travel_date, travel_from, travel_to, travel_class) returns booking_id and transaction_id; requires valid access_token and card_id",
+      "cancel_booking(access_token, booking_id) to cancel an existing booking; requires booking_id from prior book_flight response",
+      "verify_traveler_information(first_name, last_name, date_of_birth, passport_number) must be called before booking; passport must be US-issued",
+      "get_nearest_airport_by_city(location) returns airport code (e.g., RMS) to use as travel_from in get_flight_cost/book_flight",
+      "travel_get_login_status() to check authentication state before set_budget_limit",
+      "set_budget_limit(access_token, budget_limit) to establish spending cap before booking"
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Booking a flight without first verifying traveler information -> Fix: Call verify_traveler_information with first_name, last_name, date_of_birth (YYYY-MM-DD), and passport_number before book_flight",
+      "Pitfall: Using a non-US passport in verify_traveler_information causes failure ('Passport must be issued by the United States') -> Fix: Confirm passport is US-issued or obtain correct passport details before re-verifying",
+      "Pitfall: Booking without checking flight cost against user's budget threshold -> Fix: Call get_flight_cost first, convert currency if needed, and only book if cost is under the stated limit",
+      "Pitfall: Using city name instead of airport code in get_flight_cost/book_flight -> Fix: Call get_nearest_airport_by_city to resolve city to IATA code (e.g., Rivermist -> RMS) before flight APIs",
+      "Pitfall: Calling set_budget_limit without confirming login status -> Fix: Call travel_get_login_status() first, then set_budget_limit with valid access_token",
+      "Pitfall: Attempting cancel_booking without a booking_id -> Fix: Capture booking_id from book_flight response and pass it to cancel_booking",
+      "Pitfall: Posting a tweet without authenticating -> Fix: Call authenticate_twitter(username, password) before post_tweet",
+      "Pitfall: Passing wrong date format to flight APIs -> Fix: Use ISO format YYYY-MM-DD (e.g., 2026-11-10) for travel_date and date_of_birth"
+    ],
+    "verified_invariants": [
+      "book_flight requires a valid access_token and card_id; returns booking_id and transaction_id on success",
+      "get_flight_cost must be called before book_flight to validate cost against user budget",
+      "Currency conversion via compute_exchange_rate uses base_currency, target_currency, and numeric value",
+      "verify_traveler_information requires US-issued passport; date_of_birth in YYYY-MM-DD format",
+      "get_nearest_airport_by_city returns an airport code usable as travel_from",
+      "cancel_booking requires access_token and booking_id from a prior successful booking",
+      "retrieve_invoice requires access_token and booking_id of a completed booking",
+      "post_tweet requires prior authenticate_twitter call and accepts content plus tags list"
+    ]
+  },
+  {
+    "app": "vehicle_control",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Always call apis.api_docs.show_api_doc(app_name=\"vehicle_control\", api_name=\"<api>\") before first use to confirm required parameters and enums.",
+      "startEngine(ignitionMode='START') requires the brake pedal to be pressed first: call pressBrakePedal(pedalPosition=1.0) then startEngine(ignitionMode='START').",
+      "pressBrakePedal requires the pedalPosition argument (float, e.g., 1.0); omitting it raises TypeError: missing a required argument: 'pedalPosition'.",
+      "lockDoors(unlock=False, door=['driver','passenger','rear_left','rear_right']) locks all doors; use unlock=True to unlock.",
+      "activateParkingBrake(mode='engage') engages the parking brake; use mode='disengage' to release.",
+      "displayCarStatus(option='fuel'|'engine') is the read API for fuel level and engine state; call it before and after mutating actions to verify.",
+      "fillFuelTank(fuelAmount=<float>) adds fuel; compute amount as max_capacity - current_level from displayCarStatus(option='fuel').",
+      "check_tire_pressure() returns per-tire psi and a healthy_tire_pressure boolean; use it to decide whether to call find_nearest_tire_shop()."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling startEngine(ignitionMode='START') without pressing the brake pedal first -> Fix: call pressBrakePedal(pedalPosition=1.0) immediately before startEngine(ignitionMode='START').",
+      "Pitfall: Calling pressBrakePedal() with no arguments -> Fix: always pass pedalPosition=1.0 (required float argument).",
+      "Pitfall: Assuming the engine started after a single startEngine call -> Fix: verify with displayCarStatus(option='engine') and retry the brake-press + start sequence if not running.",
+      "Pitfall: Filling fuel with an arbitrary amount -> Fix: read current fuel via displayCarStatus(option='fuel'), compute fuelAmount = max_capacity - current_level, then call fillFuelTank(fuelAmount=...).",
+      "Pitfall: Navigating to a tire shop without checking tire pressure -> Fix: call check_tire_pressure() first; only if healthy_tire_pressure is False call find_nearest_tire_shop() and set_navigation(destination=<returned address>).",
+      "Pitfall: Posting a tweet without confirming login or resolving the mentioned user -> Fix: call posting_get_login_status() and list_all_following() before post_tweet(content=..., tags=[...]).",
+      "Pitfall: Skipping API doc lookup and guessing parameter names/enums -> Fix: call apis.api_docs.show_api_doc for each vehicle_control API before first invocation."
+    ],
+    "verified_invariants": [
+      "Engine start requires brake pedal pressed: pressBrakePedal(pedalPosition=1.0) must precede startEngine(ignitionMode='START').",
+      "pressBrakePedal always requires pedalPosition as a float argument.",
+      "Fuel tank has a fixed max capacity (50.0 gallons in traces); fillFuelTank amount must not exceed remaining capacity.",
+      "Tire pressure is healthy only when healthy_tire_pressure == True from check_tire_pressure(); otherwise navigation to nearest tire shop is required.",
+      "set_navigation destination must be the address returned by find_nearest_tire_shop().",
+      "Cross-app posting requires posting_get_login_status() to confirm authenticated session before post_tweet."
+    ]
+  }
+]

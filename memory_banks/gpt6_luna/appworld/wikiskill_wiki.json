@@ -1,0 +1,111 @@
+[
+  {
+    "app": "file_system",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Inspect the available API descriptions and relevant per-API docs before acting; traces use `api_docs.show_api_doc(app_name=\"file_system\", api_name=...)`.",
+      "Authenticate with `file_system.login(username=..., password=...)`; subsequent file-system calls pass the returned `access_token` as `access_token=token`. Credentials can be obtained from `supervisor.show_account_passwords()` and the account email from `supervisor.show_profile()`.",
+      "List a directory with `file_system.show_directory(access_token=token, directory_path=\"~/.../\", ...)`. Traces use `entry_type=\"files\"` or `entry_type=\"all\"`, and `recursive=False` for a direct listing.",
+      "For organizing files, inspect file metadata as needed with `show_file`, create destination folders with `create_directory`, and move files with `move_file`, preserving the original names when requested.",
+      "For archiving vacation folders, the successful trace identifies `compress_directory` as the compression API; inspect its documentation and `show_directory` before choosing source folders and archive destinations."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: The supplied failed trace is truncated before its API calls and error details, so no specific failure cause can be verified -> Fix: Do not infer a concrete file-system failure from the incomplete trace; inspect the full trace or API documentation before prescribing a correction. "
+    ],
+    "verified_invariants": [
+      "Successful traces authenticate before listing file-system contents and use the login result's `access_token` for file-system operations.",
+      "A direct directory listing is requested with `recursive=False`; successful traces demonstrate both `entry_type=\"files\"` and `entry_type=\"all\"`.",
+      "The traces provide no evidence of pagination parameters or pagination behavior; do not assume a pagination invariant.",
+      "The successful traces show credentials sourced through supervisor APIs, but do not establish that one credential-discovery method is required in every task."
+    ]
+  },
+  {
+    "app": "phone",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use `phone.search_contacts` to find a contact; `show_contacts` is not a valid phone API name.",
+      "Use `phone.search_text_messages` to locate relevant messages, then `phone.send_text_message` to reply. Inspect each API’s documentation for required arguments before calling it.",
+      "For relationship-based tasks, use `phone.show_contact_relationships` and `phone.search_contacts` to identify contacts in the requested group.",
+      "Authenticate with `phone.login(username=..., password=...)` using credentials from `supervisor.show_account_passwords()`."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Requesting phone API documentation for `show_contacts` returns HTTP 422 because that API does not exist -> Fix: Check `phone` API descriptions and use the documented `search_contacts` API instead.",
+      "Pitfall: Guessing API names without checking the app’s API list causes avoidable documentation errors -> Fix: Call `api_docs.show_api_descriptions(app_name=\"phone\")` first, then request docs only for listed APIs.",
+      "Pitfall: Contact names or relationships may need to be resolved before acting on messages or another app’s records -> Fix: Search phone contacts and, when relevant, inspect contact relationships before selecting targets."
+    ],
+    "verified_invariants": [
+      "The phone app exposes `search_contacts`, `search_text_messages`, `send_text_message`, and `show_contact_relationships` in the observed traces; `show_contacts` is explicitly rejected.",
+      "Phone login is performed with username and password keyword arguments; successful traces use credentials obtained from the supervisor account-password tool.",
+      "The observed phone workflows do not establish a pagination convention; no pagination invariant is verified by these traces."
+    ]
+  },
+  {
+    "app": "simple_note",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Inspect the Simple Note API docs before calling its endpoints; the traces use `api_docs.show_api_doc(app_name=\"simple_note\", api_name=...)` for `login`, `search_notes`, and `show_note`.",
+      "Get credentials with `supervisor.show_account_passwords()`, then authenticate using `simple_note.login(username=..., password=...)`; pass the returned `access_token` to subsequent Simple Note calls.",
+      "Search notes with `simple_note.search_notes(access_token=token, query=..., page_index=0, page_limit=20)`. Use a query tied to the requested content (for example, `movie` for movie recommendations).",
+      "Use `simple_note.show_note` on the relevant search result to inspect the note and verify its contents before using them elsewhere."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling Simple Note endpoints without first authenticating, or omitting the returned token -> Fix: Log in and pass `login_result[\"access_token\"]` as `access_token` to each authenticated call.",
+      "Pitfall: Searching without pagination arguments -> Fix: Supply both `page_index` and `page_limit`; the successful traces start at `page_index=0` with `page_limit=20`.",
+      "Pitfall: Relying on a search result alone without checking the note contents -> Fix: Open the matching result with `show_note` and confirm it contains the requested information."
+    ],
+    "verified_invariants": [
+      "Simple Note login returns an `access_token` used for authenticated note operations.",
+      "The demonstrated `search_notes` call accepts `access_token`, `query`, `page_index`, and `page_limit`; successful traces use page index 0 and limit 20.",
+      "Successful cross-app traces search Simple Note for the requested note content and inspect the matching note before acting on its contents.",
+      "The provided successful traces report no errors; no concrete failed Simple Note call or failure-specific cause is present in the supplied trace excerpt."
+    ]
+  },
+  {
+    "app": "spotify",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Inspect the Spotify API catalog with `api_docs.show_api_descriptions(app_name=\"spotify\")` and consult exact signatures using `api_docs.show_api_doc(app_name=\"spotify\", api_name=...)` before calling APIs.",
+      "Authenticate with the Spotify account email from `supervisor.show_profile()` and the password whose `account_name` is `spotify` from `supervisor.show_account_passwords()`; pass the returned `access_token` to authenticated Spotify APIs.",
+      "Fetch libraries with `show_*_library(access_token=token, page_index=page, page_limit=20)`. For playlists, collect pages until an empty page or a page shorter than the limit, then fetch each playlist with `show_playlist(playlist_id=..., access_token=token)`.",
+      "Use `show_song_library` for the song library, `show_album_library` for the album library, and `show_playlist_library` plus `show_playlist` for playlist contents; use `show_liked_songs` to determine liked status.",
+      "Use `show_song_privates` to retrieve private song fields when needed, and `show_song_reviews` to inspect existing ratings before changing them. The successful rating traces use `update_song_review` and `review_song` for rating updates."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling `show_song_play_history` fails because that API name is not present in the Spotify catalog (422). -> Fix: Inspect `show_api_descriptions` and use only documented API names; the traces do not verify a play-history API.",
+      "Pitfall: Assuming a song-library listing includes private play-count data can leave the least-played-song task unresolved. -> Fix: Consult the `show_song_privates` documentation and retrieve private fields for candidate songs; the failed trace does not establish a successful end-to-end method for identifying the least-played song.",
+      "Pitfall: Treating a single library page as the complete collection can omit songs or playlists. -> Fix: Increment `page_index` and continue until the response is empty or shorter than `page_limit`.",
+      "Pitfall: Looking for rating APIs by guessing names can waste calls or fail. -> Fix: Search the Spotify API descriptions for review/rating terms, then inspect the exact docs for `show_song_reviews`, `update_song_review`, and `review_song`.",
+      "Pitfall: Updating ratings without checking current reviews or the task’s liked/unliked condition risks changing the wrong songs or moving ratings in the wrong direction. -> Fix: First compare library songs with `show_liked_songs`, inspect existing ratings with `show_song_reviews`, and apply the requested target using the documented review APIs."
+    ],
+    "verified_invariants": [
+      "Spotify API calls requiring authentication use the `access_token` returned by `spotify.login`.",
+      "The successful login pattern uses the profile email as username and the Spotify account password from supervisor credentials.",
+      "Library APIs are paginated with `page_index` and `page_limit`; the successful playlist trace stops on an empty or short page.",
+      "Playlist entries are expanded with `show_playlist(playlist_id=..., access_token=...)`, and playlist song records expose an `id` used to identify songs.",
+      "The traces verify `show_song_privates`, `show_song_reviews`, `update_song_review`, and `review_song` as Spotify API names; they do not verify `show_song_play_history`."
+    ]
+  },
+  {
+    "app": "venmo",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Inspect available endpoints with `api_docs.show_api_descriptions(app_name=\"venmo\")`, then retrieve exact signatures using `api_docs.show_api_doc(app_name=\"venmo\", api_name=...)`. Relevant endpoints include `login`, `show_social_feed`, `show_transactions`, `like_transaction`, and `create_transaction_comment`.",
+      "For tasks involving contacts, use the phone app’s `search_contacts` and `show_contact_relationships` APIs to identify people by relationship; then match those people to Venmo feed items or transactions before acting.",
+      "Use `venmo.show_social_feed` for social-feed items and `venmo.show_transactions` for transaction history. Apply `like_transaction` to each matching item; for comments, use `create_transaction_comment` on each matching transaction."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Requesting the phone API `show_contacts` returns a 422 because that endpoint does not exist -> Fix: Check the phone API descriptions and use the verified `search_contacts` and `show_contact_relationships` endpoints instead.",
+      "Pitfall: Acting on every feed item or transaction without checking the requested date range, relationship, or direction of payment can include nonmatching items -> Fix: Filter by the task’s date window and contact relationship, and verify received/sent status when specified before liking or commenting."
+    ],
+    "verified_invariants": [
+      "The traces show successful tasks logging into both Venmo and phone before using their respective APIs; obtain the correct credentials from `supervisor.show_account_passwords` and follow each app’s documented login signature.",
+      "The phone API name `show_contacts` is invalid; `search_contacts` and `show_contact_relationships` are the verified contact-related APIs used in successful traces.",
+      "Successful traces use `show_social_feed` for feed-based requests and `show_transactions` for payment-history requests; likes and comments are applied through `like_transaction` and `create_transaction_comment`, respectively."
+    ]
+  }
+]

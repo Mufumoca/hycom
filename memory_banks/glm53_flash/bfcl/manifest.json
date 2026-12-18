@@ -1,0 +1,113 @@
+{
+  "generated_at_utc": "2026-12-13T10:08:54.025989+00:00",
+  "benchmark": "BFCL_v4_multi_turn",
+  "schema_version": "v1",
+  "model": "glm-5.3-flash",
+  "inducer_model": "glm-5.3-flash",
+  "inducer_base_url": "https://api.openai.com/v1",
+  "train_fraction": 1.0,
+  "train_split_only": true,
+  "load_ground_truth_during_execution": false,
+  "num_train_rollouts_pool": 45,
+  "num_train_rollouts": 45,
+  "num_train_success": 16,
+  "train_task_ids": [
+    "multi_turn_base_5",
+    "multi_turn_base_7",
+    "multi_turn_base_8",
+    "multi_turn_base_18",
+    "multi_turn_base_29",
+    "multi_turn_base_32",
+    "multi_turn_base_33",
+    "multi_turn_base_40",
+    "multi_turn_base_43",
+    "multi_turn_base_49",
+    "multi_turn_base_64",
+    "multi_turn_base_73",
+    "multi_turn_base_75",
+    "multi_turn_base_86",
+    "multi_turn_base_93",
+    "multi_turn_base_94",
+    "multi_turn_base_103",
+    "multi_turn_base_106",
+    "multi_turn_base_110",
+    "multi_turn_base_114",
+    "multi_turn_base_119",
+    "multi_turn_base_134",
+    "multi_turn_base_137",
+    "multi_turn_base_140",
+    "multi_turn_base_144",
+    "multi_turn_base_147",
+    "multi_turn_base_149",
+    "multi_turn_base_151",
+    "multi_turn_base_153",
+    "multi_turn_base_154",
+    "multi_turn_base_157",
+    "multi_turn_base_160",
+    "multi_turn_base_183",
+    "multi_turn_base_188",
+    "multi_turn_base_194",
+    "multi_turn_miss_param_22",
+    "multi_turn_miss_param_68",
+    "multi_turn_miss_param_80",
+    "multi_turn_miss_param_136",
+    "multi_turn_miss_param_179",
+    "multi_turn_miss_func_76",
+    "multi_turn_miss_func_77",
+    "multi_turn_miss_func_107",
+    "multi_turn_miss_func_126",
+    "multi_turn_miss_func_161"
+  ],
+  "elapsed_perf_s": 491.47,
+  "artifacts": {
+    "awm": {
+      "file": "awm_workflows.json",
+      "sha256": "fc92f9409c24c3cd2b666c81cef24858ce79327807efd1bc19110a045badb4f5",
+      "bytes": 16297,
+      "count": 16
+    },
+    "wikiskill_wiki": {
+      "file": "wikiskill_wiki.json",
+      "sha256": "ac69ee022f55af34c2873a9d3f25dd6a4a52bfa1a2098b19ff7d72e921dda73f",
+      "bytes": 16505,
+      "count": 6
+    },
+    "wikiskill": {
+      "file": "wikiskill_cards.json",
+      "sha256": "421b69108e3a6290cc347889e07269da69573dc54862005e2dd752b9783c6060",
+      "bytes": 10106,
+      "count": 6
+    },
+    "trove": {
+      "file": "trove_skills.json",
+      "sha256": "5e0c915026ca7da0f54a17d839c193734a1c7916b67102459a72571bc1ef373c",
+      "bytes": 17253,
+      "count": 12
+    },
+    "asi": {
+      "file": "asi_skills.json",
+      "sha256": "c41a8196ee7bf6a395fac242725cbf796f47036ab939b960e5e6aa19b154260d",
+      "bytes": 27231,
+      "count": 12
+    },
+    "hybridskill": {
+      "file": "hybridskill_skills.json",
+      "sha256": "218961b610932fe1bfa9d1bb7a20ad6e2e6ffadbaeaeb53cf74cf5a6ae511b44",
+      "bytes": 41216,
+      "count": 12
+    },
+    "hs_unrouted_all": {
+      "file": "hybridskill_skills.json",
+      "sha256": "218961b610932fe1bfa9d1bb7a20ad6e2e6ffadbaeaeb53cf74cf5a6ae511b44",
+      "bytes": 41216,
+      "count": 12,
+      "note": "Uses hybridskill_skills.json unrouted"
+    },
+    "hs_no_fuzzer": {
+      "file": "hs_no_fuzzer_skills.json",
+      "sha256": "24b0f7010113be2f879999bdf98d6c2aaeb4be1176a63f618f5d00107477bdcf",
+      "bytes": 50289,
+      "count": 12
+    }
+  }
+}

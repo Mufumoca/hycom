@@ -1,0 +1,133 @@
+[
+  {
+    "name": "skill_schedule_overdue_task_catchup",
+    "apps": [
+      "calendar",
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_schedule_overdue_task_catchup(apis, person_name, meeting_title, time_min, time_max, duration_minutes=30)",
+    "docstring": "Apps: company_directory, project_management, calendar. Find a person's directory email addresses and tasks, then create a meeting if any task is overdue and incomplete. Searches calendar events in the supplied interval and schedules at the earliest available slot; returns the overdue tasks and event-creation result, or no event result when none are overdue.",
+    "code": "def skill_schedule_overdue_task_catchup(apis, person_name, meeting_title, time_min, time_max, duration_minutes=30):\n    \"\"\"Apps: company_directory, project_management, calendar. Find a person's directory email addresses and tasks, then create a meeting if any task is overdue and incomplete. Searches calendar events in the supplied interval and schedules at the earliest available slot; returns the overdue tasks and event-creation result, or no event result when none are overdue.\"\"\"\n    from datetime import datetime, timedelta\n\n    emails = apis.company_directory.find_email_address(name=person_name)\n    if not isinstance(emails, list):\n        emails = [emails] if emails else []\n\n    overdue = []\n    today = time_min[:10]\n    for email in emails:\n        tasks = apis.project_management.search_tasks(assigned_to_email=email)\n        if isinstance(tasks, list):\n            overdue.extend(\n                task for task in tasks\n                if isinstance(task, dict)\n                and task.get(\"due_date\")\n                and task[\"due_date\"] < today\n                and task.get(\"list_name\") != \"Completed\"\n            )\n\n    if not overdue:\n        return {\"overdue_tasks\": [], \"event\": None}\n\n    events = apis.calendar.search_events(\n        query=\"\", time_min=time_min, time_max=time_max\n    )\n    events = events if isinstance(events, list) else []\n    start = datetime.fromisoformat(time_min)\n    end = datetime.fromisoformat(time_max)\n    duration = timedelta(minutes=duration_minutes)\n\n    busy = []\n    for event in events:\n        if not isinstance(event, dict):\n            continue\n        event_start = event.get(\"start_time\") or event.get(\"start\")\n        event_end = event.get(\"end_time\") or event.get(\"end\")\n        if event_start and event_end:\n            try:\n                busy.append((datetime.fromisoformat(event_start), datetime.fromisoformat(event_end)))\n            except (TypeError, ValueError):\n                continue\n\n    busy.sort()\n    candidate = start\n    for busy_start, busy_end in busy:\n        if candidate + duration <= busy_start:\n            break\n        if candidate < busy_end:\n            candidate = busy_end\n\n    if candidate + duration > end:\n        return {\"overdue_tasks\": overdue, \"event\": None}\n\n    result = apis.calendar.create_event(\n        title=meeting_title,\n        start_time=candidate.strftime(\"%Y-%m-%d %H:%M:%S\"),\n        end_time=(candidate + duration).strftime(\"%Y-%m-%d %H:%M:%S\"),\n        attendees=emails,\n    )\n    return {\"overdue_tasks\": overdue, \"event\": result}",
+    "utility_score": 41.6
+  },
+  {
+    "name": "skill_cancel_future_meetings_for_person",
+    "apps": [
+      "calendar",
+      "company_directory"
+    ],
+    "signature": "skill_cancel_future_meetings_for_person(apis, name, time_min='2023-11-30 00:00:00')",
+    "docstring": "Apps: company_directory, calendar\nFind a person's email, search for their future calendar events, and delete\neach matching event. Returns the list of delete results; returns an empty\nlist if no email or events are found.",
+    "code": "def skill_cancel_future_meetings_for_person(apis, name, time_min=\"2023-11-30 00:00:00\"):\n    \"\"\"Apps: company_directory, calendar\n    Find a person's email, search for their future calendar events, and delete\n    each matching event. Returns the list of delete results; returns an empty\n    list if no email or events are found.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=name)\n    if isinstance(emails, str):\n        try:\n            emails = json.loads(emails)\n        except (TypeError, ValueError):\n            emails = [emails] if emails else []\n    if isinstance(emails, dict):\n        emails = [emails.get(\"email_address\", \"\")]\n    if not emails:\n        return []\n\n    email = emails[0] if isinstance(emails[0], str) else emails[0].get(\"email_address\", \"\")\n    if not email:\n        return []\n\n    events = apis.calendar.search_events(query=email, time_min=time_min)\n    if isinstance(events, str):\n        try:\n            events = json.loads(events)\n        except (TypeError, ValueError):\n            return []\n    results = []\n    for event in events or []:\n        event_id = event.get(\"event_id\") or event.get(\"id\")\n        if event_id:\n            results.append(apis.calendar.delete_event(event_id=event_id))\n    return results",
+    "utility_score": 40.2
+  },
+  {
+    "name": "skill_forward_latest_email_to_contacts",
+    "apps": [
+      "company_directory",
+      "email"
+    ],
+    "signature": "skill_forward_latest_email_to_contacts(apis, query, contact_names)",
+    "docstring": "Apps: email, company_directory\n\nSearch for emails matching ``query``, select the most recent by sent\ndatetime, look up each contact's email address, and forward that email to\neach address. ``contact_names`` may be a single name or an iterable of\nnames. Returns the forward API result for each recipient; returns an empty\nlist if no matching email is found.",
+    "code": "def skill_forward_latest_email_to_contacts(apis, query, contact_names):\n    \"\"\"Apps: email, company_directory\n\n    Search for emails matching ``query``, select the most recent by sent\n    datetime, look up each contact's email address, and forward that email to\n    each address. ``contact_names`` may be a single name or an iterable of\n    names. Returns the forward API result for each recipient; returns an empty\n    list if no matching email is found.\n    \"\"\"\n    import json\n    from datetime import datetime\n\n    results = apis.email.search_emails(query=query)\n    if isinstance(results, str):\n        results = json.loads(results)\n    if not results:\n        return []\n\n    latest = max(\n        results,\n        key=lambda email: datetime.strptime(\n            email[\"sent_datetime\"], \"%Y-%m-%d %H:%M:%S\"\n        ),\n    )\n    if isinstance(contact_names, str):\n        contact_names = [contact_names]\n\n    forwarded = []\n    for name in contact_names:\n        addresses = apis.company_directory.find_email_address(name=name)\n        if isinstance(addresses, str):\n            try:\n                addresses = json.loads(addresses)\n            except (ValueError, TypeError):\n                addresses = [addresses]\n        if not isinstance(addresses, (list, tuple)):\n            addresses = [addresses]\n        for address in addresses:\n            forwarded.append(\n                apis.email.forward_email(\n                    email_id=latest[\"email_id\"], recipient=address\n                )\n            )\n    return forwarded",
+    "utility_score": 36.2
+  },
+  {
+    "name": "skill_find_and_update_customer_records",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_find_and_update_customer_records(apis, customer_names, employee_name, status=None, product_interest=None)",
+    "docstring": "Apps: customer_relationship_manager, company_directory. Resolves an employee's email from the directory, searches CRM customers by each supplied name, and updates matching records with the employee and optional status/product-interest filters. Returns per-customer search and update results; skips updates when no employee email is found.",
+    "code": "def skill_find_and_update_customer_records(apis, customer_names, employee_name, status=None, product_interest=None):\n    \"\"\"Apps: customer_relationship_manager, company_directory. Resolves an employee's email from the directory, searches CRM customers by each supplied name, and updates matching records with the employee and optional status/product-interest filters. Returns per-customer search and update results; skips updates when no employee email is found.\"\"\"\n    emails = apis.company_directory.find_email_address(name=employee_name)\n    if isinstance(emails, list):\n        employee_email = emails[0] if emails else None\n    else:\n        employee_email = emails\n\n    results = []\n    for name in customer_names:\n        records = apis.customer_relationship_manager.search_customers(customer_name=name)\n        records = records if isinstance(records, list) else []\n        updates = []\n        if employee_email:\n            for record in records:\n                if not isinstance(record, dict):\n                    continue\n                customer_id = record.get(\"customer_id\") or record.get(\"id\")\n                if customer_id is None:\n                    continue\n                updates.append(\n                    apis.customer_relationship_manager.update_customer(\n                        customer_id=customer_id,\n                        assigned_to=employee_email,\n                        status=status,\n                        product_interest=product_interest,\n                    )\n                )\n        results.append({\"customer_name\": name, \"records\": records, \"updates\": updates})\n    return results",
+    "utility_score": 35.2
+  },
+  {
+    "name": "skill_reassign_crm_customer",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_reassign_crm_customer(apis, customer_name, employee_name)",
+    "docstring": "Apps: company_directory, customer_relationship_manager\n\nFind a CRM customer by name, look up the new assignee's email, and update\nthe customer's assignment.\nParameters: customer_name is the CRM customer's name; employee_name is the\nnew assignee's name.\nReturns: a list of update results, one for each matching customer.",
+    "code": "def skill_reassign_crm_customer(apis, customer_name, employee_name):\n    \"\"\"Apps: company_directory, customer_relationship_manager\n\n    Find a CRM customer by name, look up the new assignee's email, and update\n    the customer's assignment.\n    Parameters: customer_name is the CRM customer's name; employee_name is the\n    new assignee's name.\n    Returns: a list of update results, one for each matching customer.\n    \"\"\"\n    customers = apis.customer_relationship_manager.search_customers(\n        customer_name=customer_name\n    )\n    emails = apis.company_directory.find_email_address(name=employee_name)\n    email = emails[0] if isinstance(emails, (list, tuple)) else emails\n    results = []\n    for customer in customers or []:\n        results.append(\n            apis.customer_relationship_manager.update_customer(\n                customer_id=customer[\"customer_id\"],\n                assigned_to_email=email,\n            )\n        )\n    return results",
+    "utility_score": 35.2
+  },
+  {
+    "name": "skill_reassign_crm_customers_by_filters",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_reassign_crm_customers_by_filters(apis, current_employee_name, new_employee_name, status=None, product_interest=None)",
+    "docstring": "Apps: company_directory, customer_relationship_manager\n\nFind CRM customers assigned to one employee, optionally filter by status\nand product interest, then reassign each match to another employee.\nParameters: current_employee_name and new_employee_name are employee names;\nstatus and product_interest are optional CRM search filters.\nReturns: a list of update results, one for each matching customer.",
+    "code": "def skill_reassign_crm_customers_by_filters(\n    apis, current_employee_name, new_employee_name, status=None, product_interest=None\n):\n    \"\"\"Apps: company_directory, customer_relationship_manager\n\n    Find CRM customers assigned to one employee, optionally filter by status\n    and product interest, then reassign each match to another employee.\n    Parameters: current_employee_name and new_employee_name are employee names;\n    status and product_interest are optional CRM search filters.\n    Returns: a list of update results, one for each matching customer.\n    \"\"\"\n    current_emails = apis.company_directory.find_email_address(\n        name=current_employee_name\n    )\n    current_email = (\n        current_emails[0]\n        if isinstance(current_emails, (list, tuple))\n        else current_emails\n    )\n    new_emails = apis.company_directory.find_email_address(name=new_employee_name)\n    new_email = new_emails[0] if isinstance(new_emails, (list, tuple)) else new_emails\n\n    filters = {\"assigned_to_email\": current_email}\n    if status is not None:\n        filters[\"status\"] = status\n    if product_interest is not None:\n        filters[\"product_interest\"] = product_interest\n\n    customers = apis.customer_relationship_manager.search_customers(**filters)\n    results = []\n    for customer in customers or []:\n        results.append(\n            apis.customer_relationship_manager.update_customer(\n                customer_id=customer[\"customer_id\"],\n                assigned_to_email=new_email,\n            )\n        )\n    return results",
+    "utility_score": 35.2
+  },
+  {
+    "name": "skill_send_email_to_directory_contact",
+    "apps": [
+      "company_directory",
+      "email"
+    ],
+    "signature": "skill_send_email_to_directory_contact(apis, contact_name, subject, body)",
+    "docstring": "Apps: company_directory, email. Looks up a contact's email address by name and sends the supplied subject and body. Returns the send API result, or None if no address is found.",
+    "code": "def skill_send_email_to_directory_contact(apis, contact_name, subject, body):\n    \"\"\"Apps: company_directory, email. Looks up a contact's email address by name and sends the supplied subject and body. Returns the send API result, or None if no address is found.\"\"\"\n    address = apis.company_directory.find_email_address(name=contact_name)\n    if not address:\n        return None\n    if isinstance(address, dict):\n        address = address.get(\"email\") or address.get(\"email_address\")\n    if not address:\n        return None\n    return apis.email.send_email(\n        recipient=address,\n        subject=subject,\n        body=body,\n    )",
+    "utility_score": 33.8
+  },
+  {
+    "name": "skill_move_employee_tasks_to_list",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_move_employee_tasks_to_list(apis, employee_name, source_list, destination_list)",
+    "docstring": "Apps: company_directory, project_management\n\nFind an employee's email, search for their tasks in ``source_list``, and\nmove each matching task to ``destination_list``. Returns the search result\nwhen no tasks are found, otherwise returns the update results.",
+    "code": "def skill_move_employee_tasks_to_list(apis, employee_name, source_list, destination_list):\n    \"\"\"Apps: company_directory, project_management\n\n    Find an employee's email, search for their tasks in ``source_list``, and\n    move each matching task to ``destination_list``. Returns the search result\n    when no tasks are found, otherwise returns the update results.\n    \"\"\"\n    email = apis.company_directory.find_email_address(name=employee_name)\n    tasks = apis.project_management.search_tasks(\n        assigned_to_email=email,\n        list_name=source_list,\n    )\n    if not tasks:\n        return tasks\n\n    if isinstance(tasks, str):\n        try:\n            tasks = json.loads(tasks)\n        except (ValueError, TypeError):\n            return tasks\n\n    results = []\n    for task in tasks:\n        if isinstance(task, dict):\n            results.append(apis.project_management.update_task(\n                task_id=task.get(\"id\"),\n                list_name=destination_list,\n            ))\n    return results",
+    "utility_score": 32.2
+  },
+  {
+    "name": "skill_reassign_employee_tasks",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_reassign_employee_tasks(apis, current_employee_name, new_employee_name, list_name)",
+    "docstring": "Apps: company_directory, project_management\n\nSearch for tasks assigned to ``current_employee_name`` in ``list_name``\nand reassign them to ``new_employee_name``. Returns the update results;\nif the search result cannot be parsed or contains no tasks, returns it\nunchanged.",
+    "code": "def skill_reassign_employee_tasks(apis, current_employee_name, new_employee_name, list_name):\n    \"\"\"Apps: company_directory, project_management\n\n    Search for tasks assigned to ``current_employee_name`` in ``list_name``\n    and reassign them to ``new_employee_name``. Returns the update results;\n    if the search result cannot be parsed or contains no tasks, returns it\n    unchanged.\n    \"\"\"\n    current_email = apis.company_directory.find_email_address(name=current_employee_name)\n    new_email = apis.company_directory.find_email_address(name=new_employee_name)\n    tasks = apis.project_management.search_tasks(\n        assigned_to_email=current_email,\n        list_name=list_name,\n    )\n    if not tasks:\n        return tasks\n\n    if isinstance(tasks, str):\n        try:\n            tasks = json.loads(tasks)\n        except (ValueError, TypeError):\n            return tasks\n\n    results = []\n    for task in tasks:\n        if isinstance(task, dict):\n            results.append(apis.project_management.update_task(\n                task_id=task.get(\"id\"),\n                assigned_to_email=new_email,\n            ))\n    return results",
+    "utility_score": 32.2
+  },
+  {
+    "name": "skill_add_crm_lead_for_employee",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_add_crm_lead_for_employee(apis, customer_name, employee_name, status='Lead')",
+    "docstring": "Apps: company_directory, customer_relationship_manager\n\nLook up an employee's email and add a CRM customer assigned to them.\nParameters: customer_name is the new customer's name; employee_name is the\nassignee's name; status is the CRM status (defaults to \"Lead\").\nReturns: the result of customer_relationship_manager.add_customer.",
+    "code": "def skill_add_crm_lead_for_employee(apis, customer_name, employee_name, status=\"Lead\"):\n    \"\"\"Apps: company_directory, customer_relationship_manager\n\n    Look up an employee's email and add a CRM customer assigned to them.\n    Parameters: customer_name is the new customer's name; employee_name is the\n    assignee's name; status is the CRM status (defaults to \"Lead\").\n    Returns: the result of customer_relationship_manager.add_customer.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=employee_name)\n    email = emails[0] if isinstance(emails, (list, tuple)) else emails\n    return apis.customer_relationship_manager.add_customer(\n        customer_name=customer_name,\n        assigned_to_email=email,\n        status=status,\n    )",
+    "utility_score": 30.8
+  },
+  {
+    "name": "skill_plot_engagement_growth_if_exceeds_duration",
+    "apps": [
+      "analytics"
+    ],
+    "signature": "skill_plot_engagement_growth_if_exceeds_duration(apis, time_min, time_max, plot_type='line')",
+    "docstring": "Apps: analytics. Fetch engaged-user counts and average session duration over a date range, calculate engaged-user percentage growth from the first to last returned date, and plot both metrics if growth exceeds the last returned average session duration. Returns a dict containing the growth percentage, comparison duration, and plot result (None when no plot is made).",
+    "code": "def skill_plot_engagement_growth_if_exceeds_duration(apis, time_min, time_max, plot_type=\"line\"):\n    \"\"\"Apps: analytics. Fetch engaged-user counts and average session duration over a date range, calculate engaged-user percentage growth from the first to last returned date, and plot both metrics if growth exceeds the last returned average session duration. Returns a dict containing the growth percentage, comparison duration, and plot result (None when no plot is made).\"\"\"\n    engaged = apis.analytics.engaged_users_count(time_min=time_min, time_max=time_max)\n    duration = apis.analytics.get_average_session_duration(time_min=time_min, time_max=time_max)\n    if not isinstance(engaged, dict) or not engaged:\n        return {\"growth_percent\": None, \"average_session_duration\": duration, \"plot\": None}\n\n    dates = sorted(engaged)\n    first, last = dates[0], dates[-1]\n    initial, final = engaged[first], engaged[last]\n    growth_percent = (final - initial) / initial * 100 if initial else None\n\n    comparison_duration = duration\n    if isinstance(duration, dict):\n        comparison_duration = duration.get(last)\n    plot = None\n    if growth_percent is not None and comparison_duration is not None and growth_percent > comparison_duration:\n        plot = apis.analytics.create_plot(\n            time_min=time_min,\n            time_max=time_max,\n            value_to_plot=\"engaged_users,average_session_duration\",\n            plot_type=plot_type,\n        )\n    return {\n        \"growth_percent\": growth_percent,\n        \"average_session_duration\": comparison_duration,\n        \"plot\": plot,\n    }",
+    "utility_score": 17.2
+  },
+  {
+    "name": "skill_plot_metric_if_below_threshold",
+    "apps": [
+      "analytics"
+    ],
+    "signature": "skill_plot_metric_if_below_threshold(apis, time_min, time_max, threshold, plot_type='line')",
+    "docstring": "Apps: analytics\nCheck daily total visits and create a plot if any day is below a threshold.\n\nArgs:\n    apis: WorkBench API access object.\n    time_min: Inclusive start date string.\n    time_max: Inclusive end date string.\n    threshold: Numeric cutoff; a plot is created if any daily count is lower.\n    plot_type: Plot type passed to analytics.create_plot when triggered.\n\nReturns:\n    A dict with the daily counts, whether the condition matched, and the plot\n    result (None when no plot was created).",
+    "code": "def skill_plot_metric_if_below_threshold(\n    apis, time_min, time_max, threshold, plot_type=\"line\"\n):\n    \"\"\"Apps: analytics\n    Check daily total visits and create a plot if any day is below a threshold.\n\n    Args:\n        apis: WorkBench API access object.\n        time_min: Inclusive start date string.\n        time_max: Inclusive end date string.\n        threshold: Numeric cutoff; a plot is created if any daily count is lower.\n        plot_type: Plot type passed to analytics.create_plot when triggered.\n\n    Returns:\n        A dict with the daily counts, whether the condition matched, and the plot\n        result (None when no plot was created).\n    \"\"\"\n    counts = apis.analytics.total_visits_count(\n        time_min=time_min,\n        time_max=time_max,\n    )\n    matched = isinstance(counts, dict) and any(\n        count < threshold for count in counts.values()\n    )\n    plot = (\n        apis.analytics.create_plot(\n            time_min=time_min,\n            time_max=time_max,\n            value_to_plot=\"total_visits\",\n            plot_type=plot_type,\n        )\n        if matched\n        else None\n    )\n    return {\"counts\": counts, \"matched\": matched, \"plot\": plot}",
+    "utility_score": 16.8
+  }
+]

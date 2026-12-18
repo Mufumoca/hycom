@@ -1,0 +1,56 @@
+[
+  {
+    "name": "guide_gorilla_file_system_operations",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Verified API workflow and pitfall guards for gorilla_file_system.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `gorilla_file_system`.\n## Step-by-Step Procedure\n- Navigation: pwd() before/after cd(folder=...) to verify CWD; cd takes 'folder' kwarg, not 'path'.\n- Search: find(path='.', name='<substring>') matches filename substrings; path='.' searches CWD recursively.\n- cat(file_name='<name>') requires a plain filename relative to CWD; path prefixes like './' raise 'Invalid character' errors.\n- mkdir(dir_name='<name>') creates directories in CWD; ls() confirms creation.\n## Pitfall Guards\n- Pitfall: cd(path='academic_venture') -> TypeError: missing required argument 'folder'. -> Fix: use cd(folder='academic_venture'); the kwarg is 'folder', not 'path'.\n- Pitfall: cat(file_name='./goals.txt') -> {'error': \"cat: './goals.txt': Invalid character\"}. -> Fix: pass a bare filename relative to CWD: cat(file_name='goals.txt'); avoid './' prefixes and path separators.\n- Pitfall: Assuming find/cat/cd share a 'path' parameter signature across APIs. -> Fix: call apis.api_docs.show_api_doc(app_name='gorilla_file_system', api_name='<api>') to verify each signature before invoking.\n- Pitfall: Calling file APIs without confirming CWD after cd operations. -> Fix: interleave pwd()/ls() checks to confirm location before find/cat/mv.",
+    "validated": true
+  },
+  {
+    "name": "guide_math_api_operations",
+    "apps": [
+      "math_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for math_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `math_api`.\n## Step-by-Step Procedure\n- math_api.mean accepts a list of numbers via the parameter name 'numbers' (e.g., mean(numbers=[227.16, 2.552, 227.11, 227.09])); using any other parameter name (e.g., 'values') raises TypeError: missing a required argument: 'numbers'.\n- math_api functions are typically chained after data-retrieval calls from other apps (e.g., trading_bot.get_stock_info), consuming values extracted from the returned dict (info['price'], info['volume'], info['MA(5)'], info['MA(20)']).\n- Verify exact parameter names against the API doc (apis.api_docs.show_api_doc) before calling; math_api uses 'numbers', not 'values' or 'data'.\n- Pass all inputs as a single list argument to aggregate functions; do not split into multiple positional args.\n## Pitfall Guards\n- Pitfall: calling math_api.mean(values=...) instead of math_api.mean(numbers=...) -> Fix: use the exact documented parameter name 'numbers' as shown in the API doc.\n- Pitfall: assuming the aggregation parameter name matches the local variable name (vals) -> Fix: always check apis.api_docs.show_api_doc(app_name='math_api', api_name='mean') for the true signature.\n- Pitfall: passing extracted stock fields directly without confirming the math_api signature -> Fix: read the doc, then call mean(numbers=[...]) with the correct keyword.\n- Pitfall: retrying with a guessed keyword after a TypeError -> Fix: re-read the API doc rather than guessing; the required argument is 'numbers'.",
+    "validated": true
+  },
+  {
+    "name": "guide_message_api_operations",
+    "apps": [
+      "message_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for message_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `message_api`.\n## Step-by-Step Procedure\n- Resolve recipient identity before sending: call list_users() to enumerate contacts, then get_user_id(user='<name>') to map a human name to a receiver_id (e.g., 'Catherine' -> 'USR003', 'Jane' -> 'USR002').\n- send_message(receiver_id='<USRxxx>', message='<text>') requires the resolved receiver_id, not a name; message text must be passed verbatim as specified by the user.\n- Check session state first with message_get_login_status() before messaging workflows (seen in cross-app trading_bot -> message flow).\n- Verify delivery after sending with view_messages_sent() when the user asks to confirm a message was sent.\n## Pitfall Guards\n- Pitfall: Passing a contact's name directly to send_message instead of a receiver_id -> Fix: Always resolve names via list_users() + get_user_id(user='<name>') first, then pass the returned 'USRxxx' id as receiver_id.\n- Pitfall: Claiming a message was sent without verification -> Fix: Call view_messages_sent() after send_message to confirm delivery when the user asks to double-check.\n- Pitfall: Guessing receiver_id from context (e.g., assuming the user's own id pattern applies to the recipient) -> Fix: Explicitly resolve the recipient's id; user-supplied ids (e.g., 'my user_id is USR002') refer to the sender, not the recipient.\n- Pitfall: Skipping login/session check in cross-app workflows -> Fix: Call message_get_login_status() before send_message when coming from another app's workflow.",
+    "validated": true
+  },
+  {
+    "name": "guide_posting_api_operations",
+    "apps": [
+      "posting_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for posting_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `posting_api`.\n## Step-by-Step Procedure\n- Check login state before posting: call posting_get_login_status() before post_tweet to verify an authenticated session exists.\n- post_tweet takes content as a plain string and tags as a list of hashtag strings: post_tweet(content='...', tags=['#Journey', '#SmoothRide', '#Grateful']).\n- Hashtags are passed as separate list elements in the tags parameter, not appended to the content string.\n- Compose tweet content verbatim from the user's requested text; do not paraphrase or add extra punctuation.\n## Pitfall Guards\n- Pitfall: Calling posting APIs without confirming login status can fail on unauthenticated sessions -> Fix: Always call posting_get_login_status() first and only proceed with post_tweet if logged in.\n- Pitfall: Embedding hashtags inside the content string instead of the tags list -> Fix: Pass hashtags as a list via the tags parameter (e.g., tags=['#Journey', '#SmoothRide', '#Grateful']).\n- Pitfall: Calling APIs with missing required arguments (seen across traces, e.g., TypeError: missing a required argument) -> Fix: Consult the API doc via apis.api_docs.show_api_doc before first use and supply all required parameters explicitly.",
+    "validated": true
+  },
+  {
+    "name": "guide_ticket_api_operations",
+    "apps": [
+      "ticket_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for ticket_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `ticket_api`.\n## Step-by-Step Procedure\n- Always call ticket_get_login_status() before any ticket mutation (close_ticket) to verify an authenticated session exists.\n- For close operations on existing resources, first fetch/verify the resource (get_ticket(ticket_id=...)) before mutating, when the ticket's state or existence is uncertain.\n- close_ticket(ticket_id=<int>) is the terminal mutation; ticket_id is an integer, not a string.\n- When the ticket's current state is already known/verified (e.g., user asserts it exists and is open), close_ticket can be called directly after a login status check.\n## Pitfall Guards\n- Pitfall: Calling mutation APIs (close_ticket) without checking login status can fail on unauthenticated sessions -> Fix: Call ticket_get_login_status() first and only proceed if authenticated.\n- Pitfall: Guessing parameter names/types instead of checking the API doc leads to TypeError (e.g., missing required argument 'name' pattern seen in sibling app traces) -> Fix: Show the api_doc for close_ticket/get_ticket before the first call and match exact parameter names.\n- Pitfall: Passing IDs as strings or dicts when the API expects ints causes type errors or failed lookups -> Fix: Pass ticket_id as a plain integer (e.g., close_ticket(ticket_id=3)).\n- Pitfall: Closing a ticket that may not exist or is already closed wastes a turn and can error -> Fix: Optionally get_ticket(ticket_id=...) to verify existence/state before close_ticket when state is unknown.",
+    "validated": true
+  },
+  {
+    "name": "guide_trading_bot_operations",
+    "apps": [
+      "trading_bot"
+    ],
+    "description": "Verified API workflow and pitfall guards for trading_bot.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `trading_bot`.\n## Step-by-Step Procedure\n- Resolve stock names to symbols first: get_symbol_by_name(name='<Company Name>') returns {'symbol': '<TICKER>'}; all subsequent calls (get_stock_info, add_to_watchlist, place_order) require the ticker symbol, not the company name.\n- add_to_watchlist requires the keyword argument 'stock' (not 'symbol'): add_to_watchlist(stock='OMEG').\n- get_stock_info(symbol='<TICKER>') fetches current market price before placing a market order.\n- place_order(order_type='Buy', symbol='<TICKER>', price=<current_price>, amount=<shares>) — price must be the live price from get_stock_info; order_type is capitalized ('Buy').\n## Pitfall Guards\n- Pitfall: calling add_to_watchlist(symbol=...) raises TypeError: missing a required argument: 'stock' -> Fix: use the exact parameter name 'stock' (add_to_watchlist(stock='OMEG')), verified via show_api_doc before calling.\n- Pitfall: importing the 'apis' module directly is blocked by the sandbox (ImportError: Import of module 'apis' is blocked) -> Fix: access APIs as pre-bound attributes (apis.trading_bot.get_watchlist()) without an import statement.\n- Pitfall: message_api.get_user_id called without required 'user' argument (TypeError: missing a required argument: 'user') -> Fix: always pass get_user_id(user='<name>') and inspect the API doc for required kwargs before invocation.\n- Pitfall: send_message called without 'receiver_id' (TypeError: missing a required argument: 'receiver_id') -> Fix: resolve the recipient's ID first via get_user_id or the user-provided ID, then pass receiver_id='USRxxx' explicitly.",
+    "validated": true
+  }
+]

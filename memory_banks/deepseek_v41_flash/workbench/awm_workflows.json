@@ -1,0 +1,324 @@
+[
+  {
+    "name": "analytics_plot_metric_over_time_range",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user asks to visualize one or more analytics metrics (e.g., total visits, session duration, engaged users) over a specified date range as a particular chart type (bar, line, histogram).",
+    "steps": [
+      "Step 1: Inspect the analytics app's available APIs and the create_plot signature to confirm supported value_to_plot and plot_type options.",
+      "Step 2: Resolve the requested start and end dates into explicit <start_date> and <end_date> values (defaulting the end to the current workplace date if unspecified).",
+      "Step 3: For each requested metric, call analytics.create_plot with time_min=<start_date>, time_max=<end_date>, value_to_plot=<metric_name>, and plot_type=<chart_type>.",
+      "Step 4: Collect the returned plot file paths and report them back to the user via supervisor.complete_task, listing each metric and its generated plot."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.analytics.create_plot",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "analytics_conditional_metric_check_and_plot",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user asks a conditional question about an analytics metric over a time range (e.g., 'was X ever less than N since <date>?') and wants a plot only if the condition holds.",
+    "steps": [
+      "Step 1: Inspect the analytics API docs to find the metric-count endpoint (e.g., total_visits_count) and the create_plot signature.",
+      "Step 2: Call the metric endpoint with time_min=<start_date> and time_max=<end_date> to retrieve the per-day values.",
+      "Step 3: Evaluate the user's condition against the returned values (e.g., compute the minimum and check whether any value is below the threshold).",
+      "Step 4: If the condition is met, call analytics.create_plot with the requested metric and chart type over the same range; if not met, skip plotting.",
+      "Step 5: Report the outcome (the computed statistic, whether the condition held, and any plot path) via supervisor.complete_task."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_doc",
+      "apis.analytics.total_visits_count",
+      "apis.analytics.create_plot",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "analytics_multi_metric_histogram_report",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user requests histograms (or other charts) for multiple analytics metrics over the same date range in a single request.",
+    "steps": [
+      "Step 1: Inspect the analytics app descriptions and create_plot documentation to confirm the metric names and chart type.",
+      "Step 2: Parse the requested date range into <start_date> and <end_date> and identify each requested metric.",
+      "Step 3: Call analytics.create_plot once per metric with the shared time range and plot_type=<chart_type>, capturing each returned plot path.",
+      "Step 4: Summarize all generated plots (metric name plus file path) and submit the summary via supervisor.complete_task."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_app_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.analytics.create_plot",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "analytics_threshold_to_calendar_meeting",
+    "apps": [
+      "analytics",
+      "company_directory",
+      "calendar"
+    ],
+    "description": "Use when a task requires checking whether an analytics metric crossed a threshold over a time range and, if so, scheduling a meeting with a named person at the earliest available slot on a target day.",
+    "steps": [
+      "Step 1: Query the analytics app for the specified metric over the given time range (e.g., get_average_session_duration with time_min and time_max) and compare the result against the threshold.",
+      "Step 2: If the threshold condition is met, resolve the attendee's email address via company_directory.find_email_address using their name.",
+      "Step 3: Search the calendar for existing events on the target day (e.g., tomorrow) to determine the person's and your own free/busy slots.",
+      "Step 4: Identify the earliest free half-hour slot on the target day and create a calendar event with the required title, duration, and attendee.",
+      "Step 5: If the threshold is not met, do not schedule a meeting and report that the condition was not satisfied."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.company_directory.find_email_address",
+      "apis.calendar.search_events",
+      "apis.calendar.create_event"
+    ]
+  },
+  {
+    "name": "analytics_threshold_triggered_crm_cleanup_and_notify",
+    "apps": [
+      "analytics",
+      "company_directory",
+      "customer_relationship_manager",
+      "email"
+    ],
+    "description": "Use when a task asks you to check an analytics metric over a date range against a threshold, and conditionally clean up CRM records (e.g., leads assigned to a specific rep) and notify the affected person by email. Also covers the negative branch where a status message must be reported instead.",
+    "steps": [
+      "Step 1: Query the analytics app for the requested metric over the specified time range (e.g., engaged_users_count with time_min/time_max) and inspect the returned per-day values to determine whether the metric ever fell below (or above) the stated threshold.",
+      "Step 2: If the condition is met, resolve the target person's email address via company_directory.find_email_address using their name.",
+      "Step 3: Search the CRM for records assigned to that person's email, filtering by the relevant status (e.g., status='Lead'), and optionally enumerate other statuses to confirm the full set of matching records.",
+      "Step 4: Delete each matching CRM record (e.g., customer_relationship_manager.delete_customer) for the identified leads.",
+      "Step 5: Send an email to the affected person with the specified subject and body (e.g., 'Reprioritising' / 'engaged users looks good, so we no longer need you finding new leads') via email.send_email.",
+      "Step 6: If the condition is NOT met, do not modify CRM records or send the cleanup email; instead report the fallback message (e.g., 'We need you to improve <metric> - TBD.')."
+    ],
+    "example_apis": [
+      "apis.analytics.engaged_users_count",
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.search_customers",
+      "apis.customer_relationship_manager.delete_customer",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "analytics_threshold_check_and_email_alert",
+    "apps": [
+      "analytics",
+      "email"
+    ],
+    "description": "Use when the user asks to check whether an analytics metric crossed a threshold within a time range and, if so, notify a colleague by email with a specific subject and body.",
+    "steps": [
+      "Step 1: Inspect the analytics app's API documentation to find the endpoint that returns the requested metric (e.g., average session duration) and confirm its time-range parameters.",
+      "Step 2: Call the analytics metric endpoint with time_min set to the start date specified by the user and time_max set to the current workplace date (or the user-specified end date).",
+      "Step 3: Evaluate the returned metric values against the user's threshold condition (e.g., less than <threshold>) across the requested period.",
+      "Step 4: If the condition is met, inspect the email send_email API documentation to confirm required parameters (recipient, subject, body).",
+      "Step 5: Send an email to the specified recipient with the exact subject and body text requested by the user, referencing the metric and threshold.",
+      "Step 6: If the condition is not met, report back that no alert was needed without sending an email."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "analytics_threshold_to_backlog_task",
+    "apps": [
+      "analytics",
+      "project_management"
+    ],
+    "description": "Use when a request asks to check whether an analytics metric crossed a threshold within a time window and, if so, create a backlog task on a specific project board assigned to a teammate selected by a performance criterion.",
+    "steps": [
+      "Step 1: Query the analytics app for the target metric over the specified time range (e.g., get_average_session_duration with time_min and time_max) and inspect the returned series to determine whether the threshold condition was ever met.",
+      "Step 2: If the condition is not met, report that no action is needed and stop.",
+      "Step 3: If the condition is met, search project_management tasks on the target board to gather completed-task data and identify the assignee with the most completed tasks matching the relevant category (e.g., front-end tasks).",
+      "Step 4: Create a new backlog task on the specified board with the requested title, due date (e.g., next Friday), and assign it to the identified teammate.",
+      "Step 5: Retrieve the created task by ID to confirm its title, board, due date, and assignee, then report the outcome."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.project_management.search_tasks",
+      "apis.project_management.create_task",
+      "apis.project_management.get_task_information_by_id"
+    ]
+  },
+  {
+    "name": "cancel_calendar_event_by_time_or_title",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when the user asks to cancel/delete a specific calendar event identified by a date and an ordinal position (e.g., first/last meeting on a day) or by a title keyword (e.g., 'next annual summary meeting').",
+    "steps": [
+      "Step 1: Inspect the calendar app API descriptions to confirm available search and delete operations.",
+      "Step 2: Search events within the target date range (or with the title keyword) using calendar.search_events with time_min/time_max covering the full day.",
+      "Step 3: Sort or filter the returned events by event_start to identify the requested event (first, last, or next matching the title).",
+      "Step 4: Delete the identified event using calendar.delete_event with its event_id.",
+      "Step 5: Report completion, including the event name, time, and participant for confirmation."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.calendar.delete_event"
+    ]
+  },
+  {
+    "name": "update_calendar_event_field",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when the user asks to modify an existing calendar event, such as renaming it, changing its start time, or shifting it by a duration, where the event is identified by date plus ordinal position or participant name.",
+    "steps": [
+      "Step 1: Inspect the calendar app API descriptions and, if needed, the update_event API doc to confirm the field names and value formats.",
+      "Step 2: Search events on the target date (optionally filtered by participant/query) using calendar.search_events with the full-day time range.",
+      "Step 3: Order the results by event_start and select the requested event (e.g., first meeting with <participant>, last event of the day).",
+      "Step 4: Compute the new field value (e.g., new event_name, or new event_start shifted by the requested offset from the original start time).",
+      "Step 5: Call calendar.update_event with the event_id, field, and new_value.",
+      "Step 6: Verify the change by calling calendar.get_event_information_by_id and report the updated event details."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.calendar.update_event",
+      "apis.calendar.get_event_information_by_id"
+    ]
+  },
+  {
+    "name": "find_and_verify_calendar_event",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when the user references a calendar event by relative description (first/last/next, participant, or title) and you must locate it precisely before acting, then confirm its details.",
+    "steps": [
+      "Step 1: Inspect the calendar app API descriptions to identify search and lookup operations.",
+      "Step 2: Search events using calendar.search_events with a query for the participant/title and a time range covering the relevant day or upcoming period.",
+      "Step 3: Print the count and each event's event_start, event_id, and event_name to disambiguate ordering and select the correct event.",
+      "Step 4: Retrieve full details for the chosen event with calendar.get_event_information_by_id to confirm name, participant, start time, and duration.",
+      "Step 5: Use the confirmed event_id in the subsequent action (update or delete) and report the outcome."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.calendar.get_event_information_by_id"
+    ]
+  },
+  {
+    "name": "conditional_meeting_scheduling",
+    "apps": [
+      "calendar",
+      "company_directory"
+    ],
+    "description": "Use when asked to schedule a meeting with a person only if a condition about past meetings is met (e.g., no meeting in the last N days), placing it in the first free slot on a target day.",
+    "steps": [
+      "Step 1: Resolve the person's email address via company_directory.find_email_address using their name.",
+      "Step 2: Search the calendar for past events with that person within the specified lookback window using calendar.search_events with the person's name/email and time_min/time_max.",
+      "Step 3: Evaluate the condition (e.g., no matching events found). If not met, report and stop.",
+      "Step 4: Search the target day's events with calendar.search_events (empty query, full-day time range) to identify occupied slots.",
+      "Step 5: Determine the first free slot of the required duration from the target day's schedule.",
+      "Step 6: Create the event with calendar.create_event using the event name, participant email, start time, and duration.",
+      "Step 7: Verify the created event with calendar.get_event_information_by_id and complete the task with a summary."
+    ],
+    "example_apis": [
+      "company_directory.find_email_address",
+      "calendar.search_events",
+      "calendar.create_event",
+      "calendar.get_event_information_by_id"
+    ]
+  },
+  {
+    "name": "cancel_all_future_meetings_with_person",
+    "apps": [
+      "calendar",
+      "company_directory"
+    ],
+    "description": "Use when asked to cancel or delete all upcoming meetings with a specific person (e.g., someone leaving the company).",
+    "steps": [
+      "Step 1: Resolve the person's email address via company_directory.find_email_address using their name.",
+      "Step 2: Search future events with calendar.search_events using the person's email as query and time_min set to the current date/time.",
+      "Step 3: If needed, also search by first and last name separately to catch events not indexed by email.",
+      "Step 4: Collect the event_ids of all matching future events.",
+      "Step 5: Delete each matching event with calendar.delete_event using its event_id.",
+      "Step 6: Complete the task with a summary of the cancelled meetings."
+    ],
+    "example_apis": [
+      "company_directory.find_email_address",
+      "calendar.search_events",
+      "calendar.delete_event"
+    ]
+  },
+  {
+    "name": "notify_event_attendees",
+    "apps": [
+      "calendar",
+      "email"
+    ],
+    "description": "When asked to email the attendees of a specific calendar event (e.g., the first event on a given date), look up the event to get its name and participant list, then send a reminder email titled with the event name.",
+    "steps": [
+      "Step 1: Inspect the calendar API docs to confirm the search_events signature and available fields (event name, participants, start time).",
+      "Step 2: Search the calendar for events within the target date's full-day window (time_min at 00:00:00 and time_max at 23:59:59) using an empty query.",
+      "Step 3: Select the requested event (e.g., the first result) and extract its event name and attendee/participant email addresses.",
+      "Step 4: Inspect the email API docs to confirm the send_email signature (recipients, subject, body).",
+      "Step 5: Send an email to all attendees with the subject set to the event name and the body containing the requested reminder message."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "lookup_event_then_compose_message",
+    "apps": [
+      "calendar",
+      "email"
+    ],
+    "description": "When a task requires composing an email whose content depends on details of a calendar event (name, date, participants), first retrieve the event details and then use them to build and send the message.",
+    "steps": [
+      "Step 1: Query the calendar API docs to learn how to search events and which fields are returned.",
+      "Step 2: Call calendar.search_events with the appropriate date range to retrieve candidate events.",
+      "Step 3: Identify the target event and capture its name, start time, and participant emails.",
+      "Step 4: Query the email API docs to learn the send_email parameters.",
+      "Step 5: Compose the email using the event-derived values (e.g., subject = event name, body = reminder text) and send it to the participant list."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "add_lead_and_assign_to_rep",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "description": "Use when a new lead must be created in the CRM and assigned to a specific sales rep identified only by name. Resolves the rep's email via the company directory, then creates the customer record with the required status field.",
+    "steps": [
+      "Step 1: Look up the assigned rep's email address in the company directory using their name (company_directory.find_email_address).",
+      "Step 2: Inspect the customer_relationship_manager.add_customer API doc to confirm required fields (customer_name, assigned_to_email, status).",
+      "Step 3: Call customer_relationship_manager.add_customer with the new lead's name, the resolved rep email, and status set to 'Lead'.",
+      "Step 4: Optionally verify the new customer via customer_relationship_manager.search_customers and report the customer ID and assignment."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.add_customer",
+      "apis.customer_relationship_manager.search_customers"
+    ]
+  },
+  {
+    "name": "reassign_filtered_customers_between_reps",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "description": "Use when customers matching a set of filters (product interest, status, current owner) must be transferred from one rep to another. Resolves both reps' emails, searches per status filter, then updates each matching customer's assigned_to_email.",
+    "steps": [
+      "Step 1: Resolve the source rep's email and the target rep's email via company_directory.find_email_address.",
+      "Step 2: For each relevant status value (e.g., 'Qualified', 'Proposal'), call customer_relationship_manager.search_customers with product_interest, status, and assigned_to_email set to the source rep to collect matching customer IDs.",
+      "Step 3: For each collected customer ID, call customer_relationship_manager.update_customer with field='assigned_to_email' and new_value set to the target rep's email.",
+      "Step 4: Re-run the same searches with assigned_to_email set to the target rep to verify the reassignment succeeded."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.search_customers",
+      "apis.customer_relationship_manager.update_customer"
+    ]
+  }
+]

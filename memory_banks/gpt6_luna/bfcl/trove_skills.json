@@ -1,0 +1,126 @@
+[
+  {
+    "name": "skill_post_tweet_with_live_stock_price",
+    "apps": [
+      "posting_api",
+      "trading_bot"
+    ],
+    "signature": "skill_post_tweet_with_live_stock_price(apis, company_name, content_template, tags=None, mentions=None)",
+    "docstring": "Apps: trading_bot, posting_api. Resolve `company_name` to a stock symbol, retrieve its price, substitute `{price}` in `content_template`, check posting login status, and post the tweet with optional tags and mentions. Returns the lookup, stock, login, and posting results; does not post if lookup fails or the account is logged out.",
+    "code": "def skill_post_tweet_with_live_stock_price(apis, company_name, content_template, tags=None, mentions=None):\n    \"\"\"Apps: trading_bot, posting_api. Resolve `company_name` to a stock symbol, retrieve its price, substitute `{price}` in `content_template`, check posting login status, and post the tweet with optional tags and mentions. Returns the lookup, stock, login, and posting results; does not post if lookup fails or the account is logged out.\"\"\"\n    lookup = apis.trading_bot.get_symbol_by_name(name=company_name)\n    if not isinstance(lookup, dict) or not lookup.get(\"symbol\") or lookup.get(\"symbol\") == \"Stock not found\":\n        return {\"lookup\": lookup, \"error\": \"Could not resolve company to a stock symbol.\"}\n\n    stock = apis.trading_bot.get_stock_info(symbol=lookup[\"symbol\"])\n    if not isinstance(stock, dict) or \"price\" not in stock:\n        return {\"lookup\": lookup, \"stock\": stock, \"error\": \"Stock price is unavailable.\"}\n\n    login = apis.posting_api.posting_get_login_status()\n    if not isinstance(login, dict) or not login.get(\"login_status\"):\n        return {\"lookup\": lookup, \"stock\": stock, \"login\": login, \"error\": \"Posting account is not logged in.\"}\n\n    content = content_template.format(price=stock[\"price\"])\n    posted = apis.posting_api.post_tweet(\n        content=content,\n        tags=tags or [],\n        mentions=mentions or [],\n    )\n    return {\"lookup\": lookup, \"stock\": stock, \"login\": login, \"posted\": posted}",
+    "utility_score": 27.6
+  },
+  {
+    "name": "skill_post_vehicle_tire_update",
+    "apps": [
+      "posting_api",
+      "vehicle_control"
+    ],
+    "signature": "skill_post_vehicle_tire_update(apis, comment_content=None, retweet=False)",
+    "docstring": "Apps: vehicle_control, posting_api. Reads tire pressures, formats and posts the four-tire PSI update, then optionally retweets and/or comments on the created tweet. Returns a dictionary with pressure, post, and any requested engagement results.",
+    "code": "def skill_post_vehicle_tire_update(apis, comment_content=None, retweet=False):\n    \"\"\"Apps: vehicle_control, posting_api. Reads tire pressures, formats and posts the four-tire PSI update, then optionally retweets and/or comments on the created tweet. Returns a dictionary with pressure, post, and any requested engagement results.\"\"\"\n    pressure = apis.vehicle_control.check_tire_pressure()\n    if isinstance(pressure, dict):\n        values = [\n            pressure.get(\"front_left\", pressure.get(\"frontLeft\")),\n            pressure.get(\"front_right\", pressure.get(\"frontRight\")),\n            pressure.get(\"rear_left\", pressure.get(\"rearLeft\")),\n            pressure.get(\"rear_right\", pressure.get(\"rearRight\")),\n        ]\n    else:\n        values = pressure\n\n    content = (\n        f\"Front Left Tire: {values[0]} PSI, \"\n        f\"Front Right Tire: {values[1]} PSI, \"\n        f\"Rear Left Tire: {values[2]} PSI, \"\n        f\"Rear Right Tire: {values[3]} PSI\"\n    )\n    apis.posting_api.posting_get_login_status()\n    post = apis.posting_api.post_tweet(content=content)\n    result = {\"tire_pressure\": pressure, \"post\": post}\n\n    tweet_id = post.get(\"tweet_id\", post.get(\"id\")) if isinstance(post, dict) else None\n    if tweet_id is not None and retweet:\n        result[\"retweet\"] = apis.posting_api.retweet(tweet_id=tweet_id)\n    if tweet_id is not None and comment_content is not None:\n        result[\"comment\"] = apis.posting_api.comment(\n            tweet_id=tweet_id,\n            comment_content=comment_content,\n        )\n    return result",
+    "utility_score": 18.0
+  },
+  {
+    "name": "skill_lookup_stock_and_average",
+    "apps": [
+      "math_api",
+      "trading_bot"
+    ],
+    "signature": "skill_lookup_stock_and_average(apis, symbol)",
+    "docstring": "Apps: trading_bot, math_api. Look up the current market status and stock details for `symbol`, then calculate the mean of its price, volume, MA5, and MA20. Returns a dictionary containing the market status, stock details, and average; returns an error dictionary if required stock fields are unavailable.",
+    "code": "def skill_lookup_stock_and_average(apis, symbol):\n    \"\"\"Apps: trading_bot, math_api. Look up the current market status and stock details for `symbol`, then calculate the mean of its price, volume, MA5, and MA20. Returns a dictionary containing the market status, stock details, and average; returns an error dictionary if required stock fields are unavailable.\"\"\"\n    market_status = apis.trading_bot.get_current_time()\n    stock = apis.trading_bot.get_stock_info(symbol=symbol)\n    if not isinstance(stock, dict):\n        return {\"market_status\": market_status, \"stock\": stock, \"error\": \"Stock details are not a dictionary.\"}\n\n    keys = (\"price\", \"volume\", \"MA5\", \"MA20\")\n    aliases = {\"volume\": (\"volume\", \"trading_volume\"), \"MA5\": (\"MA5\", \"ma5\"), \"MA20\": (\"MA20\", \"ma20\")}\n    values = []\n    for key in keys:\n        candidates = aliases.get(key, (key,))\n        value = next((stock[name] for name in candidates if name in stock), None)\n        if value is None:\n            return {\"market_status\": market_status, \"stock\": stock, \"error\": f\"Missing stock field: {key}\"}\n        values.append(value)\n\n    average = apis.math_api.mean(numbers=values)\n    return {\"market_status\": market_status, \"stock\": stock, \"average\": average}",
+    "utility_score": 16.2
+  },
+  {
+    "name": "skill_review_and_remove_stock_from_watchlist",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_review_and_remove_stock_from_watchlist(apis, company_name)",
+    "docstring": "Apps: trading_bot. Resolve `company_name`, retrieve its stock details and the current watchlist, then remove the resolved symbol from the watchlist. Returns the lookup, stock details, prior watchlist, and removal result; skips removal if the company cannot be resolved.",
+    "code": "def skill_review_and_remove_stock_from_watchlist(apis, company_name):\n    \"\"\"Apps: trading_bot. Resolve `company_name`, retrieve its stock details and the current watchlist, then remove the resolved symbol from the watchlist. Returns the lookup, stock details, prior watchlist, and removal result; skips removal if the company cannot be resolved.\"\"\"\n    lookup = apis.trading_bot.get_symbol_by_name(name=company_name)\n    if not isinstance(lookup, dict) or not lookup.get(\"symbol\") or lookup.get(\"symbol\") == \"Stock not found\":\n        return {\"lookup\": lookup, \"error\": \"Could not resolve company to a stock symbol.\"}\n\n    symbol = lookup[\"symbol\"]\n    stock = apis.trading_bot.get_stock_info(symbol=symbol)\n    watchlist = apis.trading_bot.get_watchlist()\n    removal = apis.trading_bot.remove_stock_from_watchlist(symbol=symbol)\n    return {\"lookup\": lookup, \"stock\": stock, \"watchlist\": watchlist, \"removal\": removal}",
+    "utility_score": 15.6
+  },
+  {
+    "name": "skill_place_market_buy_order",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_place_market_buy_order(apis, symbol, amount)",
+    "docstring": "Apps: trading_bot. Retrieve the current stock price, check trading login status, and place a buy order at that price. Returns the order-placement result.",
+    "code": "def skill_place_market_buy_order(apis, symbol, amount):\n    \"\"\"Apps: trading_bot. Retrieve the current stock price, check trading login status, and place a buy order at that price. Returns the order-placement result.\"\"\"\n    stock = apis.trading_bot.get_stock_info(symbol=symbol)\n    apis.trading_bot.trading_get_login_status()\n    price = stock.get(\"price\")\n    if price is None:\n        return stock\n    return apis.trading_bot.place_order(\n        order_type=\"Buy\", symbol=symbol, price=price, amount=amount\n    )",
+    "utility_score": 15.2
+  },
+  {
+    "name": "skill_get_stock_info_by_name",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_get_stock_info_by_name(apis, name)",
+    "docstring": "Apps: trading_bot. Resolve a company name to its ticker and retrieve its stock information. Returns the lookup result if no symbol is found; otherwise returns the stock information.",
+    "code": "def skill_get_stock_info_by_name(apis, name):\n    \"\"\"Apps: trading_bot. Resolve a company name to its ticker and retrieve its stock information. Returns the lookup result if no symbol is found; otherwise returns the stock information.\"\"\"\n    result = apis.trading_bot.get_symbol_by_name(name=name)\n    symbol = result.get(\"symbol\")\n    if not symbol or symbol == \"Stock not found\":\n        return result\n    return apis.trading_bot.get_stock_info(symbol=symbol)",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_place_market_buy_order_with_quote",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_place_market_buy_order_with_quote(apis, symbol, amount)",
+    "docstring": "Apps: trading_bot\nFetch the current stock details for a symbol, then place a market buy order\nfor the requested amount at the reported current price. Returns the order\nresult from place_order.",
+    "code": "def skill_place_market_buy_order_with_quote(apis, symbol, amount):\n    \"\"\"Apps: trading_bot\n    Fetch the current stock details for a symbol, then place a market buy order\n    for the requested amount at the reported current price. Returns the order\n    result from place_order.\n    \"\"\"\n    stock = apis.trading_bot.get_stock_info(symbol=symbol)\n    price = stock[\"price\"]\n    return apis.trading_bot.place_order(\n        order_type=\"Buy\", symbol=symbol, price=price, amount=amount\n    )",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_post_trip_update",
+    "apps": [
+      "posting_api"
+    ],
+    "signature": "skill_post_trip_update(apis, content, tags=None, mentions=None)",
+    "docstring": "Apps: posting_api\nCheck posting login status and, if logged in, publish a tweet with the given\ncontent, hashtags, and mentions. Returns the login status and tweet result;\nif not logged in, no tweet is posted.",
+    "code": "def skill_post_trip_update(apis, content, tags=None, mentions=None):\n    \"\"\"Apps: posting_api\n    Check posting login status and, if logged in, publish a tweet with the given\n    content, hashtags, and mentions. Returns the login status and tweet result;\n    if not logged in, no tweet is posted.\n    \"\"\"\n    status = apis.posting_api.posting_get_login_status()\n    result = {\"login_status\": status}\n    if status:\n        result[\"tweet\"] = apis.posting_api.post_tweet(\n            content=content,\n            tags=tags,\n            mentions=mentions,\n        )\n    return result",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_post_tweet_with_comment",
+    "apps": [
+      "posting_api"
+    ],
+    "signature": "skill_post_tweet_with_comment(apis, content, tags=None, comment_content=None)",
+    "docstring": "Apps: posting_api. Post a tweet with optional hashtags and optionally comment on it. `content` is the tweet text, `tags` is an optional list of hashtags without `#`, and `comment_content` is an optional comment. Returns the post and comment results.",
+    "code": "def skill_post_tweet_with_comment(apis, content, tags=None, comment_content=None):\n    \"\"\"Apps: posting_api. Post a tweet with optional hashtags and optionally comment on it. `content` is the tweet text, `tags` is an optional list of hashtags without `#`, and `comment_content` is an optional comment. Returns the post and comment results.\"\"\"\n    posted = apis.posting_api.post_tweet(content=content, tags=tags or [])\n    comment = None\n    if comment_content is not None:\n        comment = apis.posting_api.comment(\n            tweet_id=0, comment_content=comment_content\n        )\n    return posted, comment",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_review_and_cancel_order",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_review_and_cancel_order(apis, order_id)",
+    "docstring": "Apps: trading_bot\nRetrieve an order's details and then cancel it. Returns the cancellation\nresult; the order details are retrieved first for review.",
+    "code": "def skill_review_and_cancel_order(apis, order_id):\n    \"\"\"Apps: trading_bot\n    Retrieve an order's details and then cancel it. Returns the cancellation\n    result; the order details are retrieved first for review.\n    \"\"\"\n    apis.trading_bot.get_order_details(order_id=order_id)\n    return apis.trading_bot.cancel_order(order_id=order_id)",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_compare_and_post",
+    "apps": [
+      "gorilla_file_system",
+      "posting_api"
+    ],
+    "signature": "skill_compare_and_post(apis, file_name1, file_name2, comment_content=None)",
+    "docstring": "Apps: gorilla_file_system, posting_api. Diff two files and post the verbatim diff as a tweet; optionally comment on the resulting tweet. `file_name1` and `file_name2` are the files to compare; `comment_content` is an optional comment. Returns the diff and posting/comment results.",
+    "code": "def skill_compare_and_post(apis, file_name1, file_name2, comment_content=None):\n    \"\"\"Apps: gorilla_file_system, posting_api. Diff two files and post the verbatim diff as a tweet; optionally comment on the resulting tweet. `file_name1` and `file_name2` are the files to compare; `comment_content` is an optional comment. Returns the diff and posting/comment results.\"\"\"\n    diff = apis.gorilla_file_system.diff(\n        file_name1=file_name1, file_name2=file_name2\n    )\n    posted = apis.posting_api.post_tweet(content=str(diff))\n    comment = None\n    if comment_content is not None:\n        comment = apis.posting_api.comment(\n            tweet_id=0, comment_content=comment_content\n        )\n    return diff, posted, comment",
+    "utility_score": 14.2
+  },
+  {
+    "name": "skill_prepare_vehicle_for_trip",
+    "apps": [
+      "vehicle_control"
+    ],
+    "signature": "skill_prepare_vehicle_for_trip(apis, fuel_amount=None, lock_doors=False, check_tires=True)",
+    "docstring": "Apps: vehicle_control. Optionally add fuel, optionally lock all doors, engage the parking brake, start the engine in START mode, and optionally check tire pressure. Returns a dictionary of results keyed by operation.",
+    "code": "def skill_prepare_vehicle_for_trip(apis, fuel_amount=None, lock_doors=False, check_tires=True):\n    \"\"\"Apps: vehicle_control. Optionally add fuel, optionally lock all doors, engage the parking brake, start the engine in START mode, and optionally check tire pressure. Returns a dictionary of results keyed by operation.\"\"\"\n    results = {}\n    if fuel_amount is not None:\n        results[\"fuel\"] = apis.vehicle_control.fillFuelTank(fuelAmount=fuel_amount)\n    if lock_doors:\n        results[\"doors\"] = apis.vehicle_control.lockDoors(\n            unlock=False,\n            door=[\"driver\", \"passenger\", \"rear_left\", \"rear_right\"],\n        )\n    if lock_doors:\n        results[\"parking_brake\"] = apis.vehicle_control.activateParkingBrake(mode=\"engage\")\n    results[\"engine\"] = apis.vehicle_control.startEngine(ignitionMode=\"START\")\n    if check_tires:\n        results[\"tire_pressure\"] = apis.vehicle_control.check_tire_pressure()\n    return results",
+    "utility_score": 12.0
+  }
+]

@@ -1,0 +1,168 @@
+[
+  {
+    "app": "gorilla_file_system",
+    "num_succ_traces": 2,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Navigation: pwd() before/after cd(folder=...) to verify CWD; cd takes 'folder' kwarg, not 'path'.",
+      "Search: find(path='.', name='<substring>') matches filename substrings; path='.' searches CWD recursively.",
+      "cat(file_name='<name>') requires a plain filename relative to CWD; path prefixes like './' raise 'Invalid character' errors.",
+      "mkdir(dir_name='<name>') creates directories in CWD; ls() confirms creation.",
+      "grep(file_name='<file>', pattern='<text>') searches file contents; use show_api_doc(app_name='gorilla_file_system', api_name='<api>') to confirm signatures before calling.",
+      "mv(source='<file>', destination='<dir>') moves files into directories; verify with ls() afterward.",
+      "Stateful multi-turn flows: re-run pwd()/ls() each turn since CWD and filesystem state persist across turns.",
+      "Cross-app workflows (gorilla_file_system + message_api/posting_api): complete all file operations before switching apps."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: cd(path='academic_venture') -> TypeError: missing required argument 'folder'. -> Fix: use cd(folder='academic_venture'); the kwarg is 'folder', not 'path'.",
+      "Pitfall: cat(file_name='./goals.txt') -> {'error': \"cat: './goals.txt': Invalid character\"}. -> Fix: pass a bare filename relative to CWD: cat(file_name='goals.txt'); avoid './' prefixes and path separators.",
+      "Pitfall: Assuming find/cat/cd share a 'path' parameter signature across APIs. -> Fix: call apis.api_docs.show_api_doc(app_name='gorilla_file_system', api_name='<api>') to verify each signature before invoking.",
+      "Pitfall: Calling file APIs without confirming CWD after cd operations. -> Fix: interleave pwd()/ls() checks to confirm location before find/cat/mv.",
+      "Pitfall: Guessing parameter names in multi-app workflows (e.g., using 'path' for mv or grep). -> Fix: always consult the API doc for the exact kwarg names ('file_name', 'pattern', 'source', 'destination', 'dir_name', 'folder')."
+    ],
+    "verified_invariants": [
+      "cd requires kwarg 'folder': cd(folder='<dirname>').",
+      "cat requires kwarg 'file_name' with a bare filename (no './' or path separators): cat(file_name='goals.txt').",
+      "find requires kwargs path and name: find(path='.', name='<substring>').",
+      "mkdir requires kwarg 'dir_name': mkdir(dir_name='<name>').",
+      "mv requires kwargs source and destination: mv(source='<file>', destination='<dir>').",
+      "grep requires kwargs file_name and pattern: grep(file_name='<file>', pattern='<text>').",
+      "show_api_doc requires app_name and api_name: show_api_doc(app_name='gorilla_file_system', api_name='<api>').",
+      "Filesystem state (CWD, files) persists across turns; verify with pwd()/ls() before dependent calls."
+    ]
+  },
+  {
+    "app": "math_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "math_api.mean accepts a list of numbers via the parameter name 'numbers' (e.g., mean(numbers=[227.16, 2.552, 227.11, 227.09])); using any other parameter name (e.g., 'values') raises TypeError: missing a required argument: 'numbers'.",
+      "math_api functions are typically chained after data-retrieval calls from other apps (e.g., trading_bot.get_stock_info), consuming values extracted from the returned dict (info['price'], info['volume'], info['MA(5)'], info['MA(20)']).",
+      "Verify exact parameter names against the API doc (apis.api_docs.show_api_doc) before calling; math_api uses 'numbers', not 'values' or 'data'.",
+      "Pass all inputs as a single list argument to aggregate functions; do not split into multiple positional args.",
+      "Extract numeric fields from upstream app responses before passing them into math_api aggregation calls.",
+      "After a TypeError about a missing required argument, re-inspect the API doc and retry with the correct keyword (numbers=...).",
+      "math_api calls are idempotent pure computations — safe to retry after fixing argument names without side effects.",
+      "Wrap math_api calls in the same code block as upstream data extraction to keep intermediate values in scope."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: calling math_api.mean(values=...) instead of math_api.mean(numbers=...) -> Fix: use the exact documented parameter name 'numbers' as shown in the API doc.",
+      "Pitfall: assuming the aggregation parameter name matches the local variable name (vals) -> Fix: always check apis.api_docs.show_api_doc(app_name='math_api', api_name='mean') for the true signature.",
+      "Pitfall: passing extracted stock fields directly without confirming the math_api signature -> Fix: read the doc, then call mean(numbers=[...]) with the correct keyword.",
+      "Pitfall: retrying with a guessed keyword after a TypeError -> Fix: re-read the API doc rather than guessing; the required argument is 'numbers'.",
+      "Pitfall: splitting the numeric list across multiple arguments or omitting the keyword -> Fix: supply one list bound to 'numbers'."
+    ],
+    "verified_invariants": [
+      "math_api.mean requires exactly one list argument named 'numbers'.",
+      "The 'numbers' argument must be a list of numeric values (e.g., stock metrics like price, volume, MA(5), MA(20)).",
+      "Any other parameter name ('values', 'data', positional lists) causes TypeError: missing a required argument: 'numbers'.",
+      "math_api computations are stateless and side-effect free, so calls can be safely retried with corrected arguments.",
+      "Values passed to math_api.mean are typically obtained from prior calls to other apps' APIs (e.g., trading_bot.get_stock_info) within the same code block."
+    ]
+  },
+  {
+    "app": "message_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Resolve recipient identity before sending: call list_users() to enumerate contacts, then get_user_id(user='<name>') to map a human name to a receiver_id (e.g., 'Catherine' -> 'USR003', 'Jane' -> 'USR002').",
+      "send_message(receiver_id='<USRxxx>', message='<text>') requires the resolved receiver_id, not a name; message text must be passed verbatim as specified by the user.",
+      "Check session state first with message_get_login_status() before messaging workflows (seen in cross-app trading_bot -> message flow).",
+      "Verify delivery after sending with view_messages_sent() when the user asks to confirm a message was sent.",
+      "Typical send workflow: message_get_login_status() -> list_users() -> get_user_id(user=...) -> send_message(receiver_id=..., message=...) -> view_messages_sent().",
+      "message_api composes well with other apps: content produced by another app (e.g., grep results, order details) can be embedded directly into the message body."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Passing a contact's name directly to send_message instead of a receiver_id -> Fix: Always resolve names via list_users() + get_user_id(user='<name>') first, then pass the returned 'USRxxx' id as receiver_id.",
+      "Pitfall: Claiming a message was sent without verification -> Fix: Call view_messages_sent() after send_message to confirm delivery when the user asks to double-check.",
+      "Pitfall: Guessing receiver_id from context (e.g., assuming the user's own id pattern applies to the recipient) -> Fix: Explicitly resolve the recipient's id; user-supplied ids (e.g., 'my user_id is USR002') refer to the sender, not the recipient.",
+      "Pitfall: Skipping login/session check in cross-app workflows -> Fix: Call message_get_login_status() before send_message when coming from another app's workflow.",
+      "Pitfall: Paraphrasing or truncating user-specified message text -> Fix: Pass the message string exactly as the user dictated, including punctuation and reference ids."
+    ],
+    "verified_invariants": [
+      "receiver_id in send_message must be a resolved 'USRxxx' identifier obtained from get_user_id, never a raw name.",
+      "get_user_id requires an exact contact name as it appears in list_users() output.",
+      "view_messages_sent() reliably reflects recently sent messages and is the canonical post-send verification call.",
+      "send_message returns success only when the session is logged in; message_get_login_status() is a valid precondition check.",
+      "Message bodies are free-form strings and can embed content from other apps (file contents, order details) without transformation."
+    ]
+  },
+  {
+    "app": "posting_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Check login state before posting: call posting_get_login_status() before post_tweet to verify an authenticated session exists.",
+      "post_tweet takes content as a plain string and tags as a list of hashtag strings: post_tweet(content='...', tags=['#Journey', '#SmoothRide', '#Grateful']).",
+      "Hashtags are passed as separate list elements in the tags parameter, not appended to the content string.",
+      "Compose tweet content verbatim from the user's requested text; do not paraphrase or add extra punctuation."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling posting APIs without confirming login status can fail on unauthenticated sessions -> Fix: Always call posting_get_login_status() first and only proceed with post_tweet if logged in.",
+      "Pitfall: Embedding hashtags inside the content string instead of the tags list -> Fix: Pass hashtags as a list via the tags parameter (e.g., tags=['#Journey', '#SmoothRide', '#Grateful']).",
+      "Pitfall: Calling APIs with missing required arguments (seen across traces, e.g., TypeError: missing a required argument) -> Fix: Consult the API doc via apis.api_docs.show_api_doc before first use and supply all required parameters explicitly."
+    ],
+    "verified_invariants": [
+      "posting_get_login_status() precedes any write/post operation in successful traces.",
+      "post_tweet(content: str, tags: list[str]) succeeds when content is the exact user-specified message and tags are hashtag strings.",
+      "Cross-app workflows (vehicle_control -> posting_api) succeed when each app's prerequisite checks (e.g., login status) are performed before the posting call."
+    ]
+  },
+  {
+    "app": "ticket_api",
+    "num_succ_traces": 2,
+    "num_fail_traces": 3,
+    "api_patterns": [
+      "Always call ticket_get_login_status() before any ticket mutation (close_ticket) to verify an authenticated session exists.",
+      "For close operations on existing resources, first fetch/verify the resource (get_ticket(ticket_id=...)) before mutating, when the ticket's state or existence is uncertain.",
+      "close_ticket(ticket_id=<int>) is the terminal mutation; ticket_id is an integer, not a string.",
+      "When the ticket's current state is already known/verified (e.g., user asserts it exists and is open), close_ticket can be called directly after a login status check.",
+      "Use apis.api_docs.show_api_doc(app_name='ticket_api', api_name=...) to confirm parameter names/signatures before first use in a session."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling mutation APIs (close_ticket) without checking login status can fail on unauthenticated sessions -> Fix: Call ticket_get_login_status() first and only proceed if authenticated.",
+      "Pitfall: Guessing parameter names/types instead of checking the API doc leads to TypeError (e.g., missing required argument 'name' pattern seen in sibling app traces) -> Fix: Show the api_doc for close_ticket/get_ticket before the first call and match exact parameter names.",
+      "Pitfall: Passing IDs as strings or dicts when the API expects ints causes type errors or failed lookups -> Fix: Pass ticket_id as a plain integer (e.g., close_ticket(ticket_id=3)).",
+      "Pitfall: Closing a ticket that may not exist or is already closed wastes a turn and can error -> Fix: Optionally get_ticket(ticket_id=...) to verify existence/state before close_ticket when state is unknown."
+    ],
+    "verified_invariants": [
+      "ticket_get_login_status() precedes every ticket_api mutation in all successful traces (multi_turn_base_119, multi_turn_base_160).",
+      "close_ticket(ticket_id=<int>) successfully closes tickets 3 and 83912 when called after login verification.",
+      "get_ticket(ticket_id=3) returns ticket details without error, confirming read-before-write is safe.",
+      "No ticket_api call in successful traces required an access_token parameter; session-level login status suffices.",
+      "All successful ticket_api operations completed with turn_pass_rate 1.0 and no recorded errors for ticket_api calls."
+    ]
+  },
+  {
+    "app": "trading_bot",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Resolve stock names to symbols first: get_symbol_by_name(name='<Company Name>') returns {'symbol': '<TICKER>'}; all subsequent calls (get_stock_info, add_to_watchlist, place_order) require the ticker symbol, not the company name.",
+      "add_to_watchlist requires the keyword argument 'stock' (not 'symbol'): add_to_watchlist(stock='OMEG').",
+      "get_stock_info(symbol='<TICKER>') fetches current market price before placing a market order.",
+      "place_order(order_type='Buy', symbol='<TICKER>', price=<current_price>, amount=<shares>) — price must be the live price from get_stock_info; order_type is capitalized ('Buy').",
+      "place_order returns an order_id used for subsequent get_order_details(order_id=<id>) verification.",
+      "get_order_details(order_id=...) and get_order_history() are used to build comprehensive order breakdowns; get_account_info() supplies user/portfolio context.",
+      "trading_get_login_status() is the session/auth prerequisite check before trading operations.",
+      "Cross-app flow: trading results are relayed via message_api — check message_get_login_status(), resolve recipient with get_user_id(user='<name>') or use provided user ID, then send_message(receiver_id='<USRxxx>', message=...)."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: calling add_to_watchlist(symbol=...) raises TypeError: missing a required argument: 'stock' -> Fix: use the exact parameter name 'stock' (add_to_watchlist(stock='OMEG')), verified via show_api_doc before calling.",
+      "Pitfall: importing the 'apis' module directly is blocked by the sandbox (ImportError: Import of module 'apis' is blocked) -> Fix: access APIs as pre-bound attributes (apis.trading_bot.get_watchlist()) without an import statement.",
+      "Pitfall: message_api.get_user_id called without required 'user' argument (TypeError: missing a required argument: 'user') -> Fix: always pass get_user_id(user='<name>') and inspect the API doc for required kwargs before invocation.",
+      "Pitfall: send_message called without 'receiver_id' (TypeError: missing a required argument: 'receiver_id') -> Fix: resolve the recipient's ID first via get_user_id or the user-provided ID, then pass receiver_id='USRxxx' explicitly.",
+      "Pitfall: using company names ('Omega Industries') where symbols are expected -> Fix: always run get_symbol_by_name first and thread the returned ticker through all trading calls.",
+      "Pitfall: guessing order price instead of using market value -> Fix: call get_stock_info(symbol=...) immediately before place_order and use the returned current price."
+    ],
+    "verified_invariants": [
+      "get_symbol_by_name returns a dict of the form {'symbol': '<TICKER>'}; the ticker value is the universal key for all trading_bot operations.",
+      "add_to_watchlist parameter is named 'stock'; get_stock_info and place_order parameter is named 'symbol'.",
+      "place_order requires order_type, symbol, price, and amount; successful placement yields a numeric order_id retrievable via get_order_details.",
+      "get_watchlist() reflects additions immediately and is the canonical read-back verification for watchlist mutations.",
+      "trading_get_login_status() must succeed before trading actions; message_get_login_status() must succeed before sending messages.",
+      "message_api.send_message requires receiver_id (a 'USRxxx' string) and message text; view_messages_sent() confirms delivery of sent messages.",
+      "Repeated read-only calls (get_watchlist, get_order_details) are safe and commonly used for state confirmation across turns."
+    ]
+  }
+]

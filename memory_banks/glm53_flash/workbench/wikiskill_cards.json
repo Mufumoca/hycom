@@ -1,0 +1,47 @@
+[
+  {
+    "name": "guide_analytics_operations",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Verified API workflow and pitfall guards for analytics.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `analytics`.\n## Step-by-Step Procedure\n- analytics.create_plot(time_min, time_max, value_to_plot, plot_type) is the canonical plotting API; it takes a time range and a metric name, not raw data arrays.\n- Metric names are snake_case metric identifiers like 'total_visits', 'session_duration_seconds', 'user_engaged' — not free-form strings like 'metric'.\n- plot_type values include 'bar' and 'histogram'; plot files are saved automatically to paths like 'plots/<start>_<end>_<metric>_<plot_type>.png'.\n- Data-retrieval APIs use time_min/time_max (or start_date/end_date) with ISO 'YYYY-MM-DD' date strings, optionally 'YYYY-MM-DD HH:MM:SS'.\n## Pitfall Guards\n- Pitfall: Calling create_plot with invented kwargs like metric=... or data=... -> Fix: create_plot only accepts time_min, time_max, value_to_plot, plot_type; check show_api_doc for the exact signature before calling.\n- Pitfall: Assuming a data-query API like 'query_website_visits' exists -> Fix: Only the six documented APIs exist; use total_visits_count / get_average_session_duration / traffic_source_count to fetch metric values, then filter in Python.\n- Pitfall: Guessing metric names (e.g., 'visits' vs 'total_visits') -> Fix: Use the exact snake_case metric identifiers from show_api_descriptions output.\n- Pitfall: Plotting without verifying the underlying data satisfies the user's condition -> Fix: Retrieve counts first, evaluate the condition (e.g., visits < 3) in Python, and only plot / complete_task with an accurate answer reflecting the data.",
+    "validated": true
+  },
+  {
+    "name": "guide_calendar_operations",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Verified API workflow and pitfall guards for calendar.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `calendar`.\n## Step-by-Step Procedure\n- Discover APIs via apis.api_docs.show_api_descriptions(app_name=\"calendar\") — do NOT import apis.api_docs as a module (sandbox blocks it); call show_api_doc(app_name=..., api_name=...) directly.\n- Valid calendar API set is exactly: ['create_event', 'delete_event', 'get_event_information_by_id', 'search_events', 'update_event']. Names like 'search_meetings' or 'search_calendar_events'/'update_calendar_event' raise ValueError.\n- calendar.search_events(query: str = '', time_min: str | None = None, time_max: str | None = None) -> str — filter a day with time_min='YYYY-MM-DD 00:00:00' and time_max='YYYY-MM-DD 23:59:59'; there is no 'date' parameter.\n- calendar.delete_event(event_id: str | None = None) -> str — event_id is an 8-digit string (e.g. '00000236').\n## Pitfall Guards\n- Pitfall: Guessing API names ('search_meetings', 'search_calendar_events', 'update_calendar_event') -> Fix: Always call show_api_descriptions(app_name='calendar') first and use only the returned valid names.\n- Pitfall: 'import apis.api_docs as docs' raises ImportError (subprocess sandbox policy blocks module import) -> Fix: Use apis.api_docs.show_api_doc(...) / show_api_descriptions(...) directly without importing.\n- Pitfall: Calling search_events(date='2023-12-05') — no 'date' parameter exists -> Fix: Use time_min/time_max spanning the day (00:00:00 to 23:59:59).\n- Pitfall: Assuming search_events returns a parsed object with 'id'/'start_time' keys -> Fix: Use the actual keys event_id and event_start; sort by event_start to find first/last event of a day.",
+    "validated": true
+  },
+  {
+    "name": "guide_customer_relationship_manager_operations",
+    "apps": [
+      "customer_relationship_manager"
+    ],
+    "description": "Verified API workflow and pitfall guards for customer_relationship_manager.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `customer_relationship_manager`.\n## Step-by-Step Procedure\n- search_customers(customer_name=...) is the correct lookup API; it returns a list of customer dicts including 'customer_id', 'assigned_to_email', 'status', etc.\n- update_customer(customer_id=..., field=..., new_value=...) updates a single field of a customer record; field is a plain string like 'status'.\n- delete_customer(customer_id=...) removes a customer by ID; no confirmation step is required beyond the call.\n- add_customer(customer_name=..., assigned_to_email=..., ...) creates records; assignment uses the assignee's email, not their name.\n## Pitfall Guards\n- Pitfall: calling search_customers(query=\"Jaden White\") raised TypeError: got an unexpected keyword argument 'query' -> Fix: use the keyword customer_name= for name lookup, not query=.\n- Pitfall: assuming field updates take enum-style or composite values -> Fix: pass field as a simple string (e.g. field=\"status\", new_value=\"Won\"); status values are capitalized strings like 'Won', 'Qualified', 'Proposal'.\n- Pitfall: guessing customer IDs from memory or instruction text -> Fix: always search_customers first and read customer_id from the returned record before update/delete.\n- Pitfall: passing a person's name where an email is required for assignment -> Fix: resolve the assignee via company_directory.find_email_address and pass the email to add_customer(assigned_to_email=...).",
+    "validated": true
+  },
+  {
+    "name": "guide_email_operations",
+    "apps": [
+      "email"
+    ],
+    "description": "Verified API workflow and pitfall guards for email.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `email`.\n## Step-by-Step Procedure\n- email.search_emails(query: str, date_min: str = None, date_max: str = None) -> list[dict] — query matches sender address or name substring (case-insensitive: 'Nia', 'nia', full address all return same results); returns dicts with keys: email_id, inbox/outbox, sender/recipient, subject, sent_datetime, body.\n- email.delete_email(email_id: str) -> str — deletes by ID string (zero-padded, e.g. '00000479'); returns 'Email deleted successfully.'\n- email.send_email(...) — resolve recipient's exact address first via company_directory.find_email_address(name=...) rather than guessing.\n- email.forward_email(email_id: str, recipient: str) -> str — side-effect API, same ID-based addressing as delete.\n## Pitfall Guards\n- Pitfall: 'import apis.api_docs' raises ImportError (blocked by subprocess sandbox policy) -> Fix: call apis.api_docs.show_api_descriptions(app_name='email') / show_api_doc(...) directly through the apis namespace without importing.\n- Pitfall: assuming search_emails returns all matches in one call and deleting only the first page -> Fix: paginate or re-search with multiple query variants (full address, capitalized name, lowercase name) and dedupe email_ids before bulk deletion.\n- Pitfall: deleting an email matched only by a loose name query (e.g. 'nia') could hit a different contact with a similar name -> Fix: resolve the exact address via company_directory.find_email_address and verify sender/recipient field on each email_id before delete_email.\n- Pitfall: treating 'last email' as the first search result -> Fix: compare sent_datetime across all results and delete the max.",
+    "validated": true
+  },
+  {
+    "name": "guide_project_management_operations",
+    "apps": [
+      "project_management"
+    ],
+    "description": "Verified API workflow and pitfall guards for project_management.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `project_management`.\n## Step-by-Step Procedure\n- search_tasks returns a plain str error message ('No search parameters provided.') when called with no parameters — always pass at least one filter (board, list_name, or task_name).\n- search_tasks returns a list of task dicts; each task dict uses the key 'assigned_to_email' (not 'assignee') for the assignee.\n- search_tasks caps results at 100 per call; enumerate all boards (e.g., 'Back end', 'Front end', 'Design') and aggregate across calls to cover the full task set.\n- Board/list names are exact-match strings with specific casing (e.g., 'Front End', 'Completed'); wrong casing returns an empty list rather than an error.\n## Pitfall Guards\n- Pitfall: calling search_tasks() with no arguments returns the string 'No search parameters provided.', then iterating it raises TypeError: string indices must be integers -> Fix: always pass at least one search parameter and type-check the result before iterating.\n- Pitfall: assuming tasks have an 'assignee' key causes KeyError/TypeError when aggregating -> Fix: use the verified key 'assigned_to_email'.\n- Pitfall: calling apis.customer_relationship_manager.add_lead(...) raises ValueError: Unknown api_name 'add_lead' -> Fix: check show_api_descriptions first; use add_customer with status='Lead'.\n- Pitfall: a single search_tasks call returns at most 100 tasks, so counting on one call undercounts assignees -> Fix: loop over all boards and extend results before computing aggregates.",
+    "validated": true
+  }
+]

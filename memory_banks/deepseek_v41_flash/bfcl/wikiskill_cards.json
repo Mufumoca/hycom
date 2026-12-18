@@ -1,0 +1,74 @@
+[
+  {
+    "name": "gorilla_file_system_navigation_and_file_ops",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Orient, locate, and manipulate files in gorilla_file_system using pwd/ls/find/cd/mkdir/mv/cat/sort/grep with correct keyword arguments.",
+    "skill_md": "## When to Use\nUse when a task requires navigating directories, locating files, creating folders, moving files, or reading/sorting/grepping file contents in gorilla_file_system.\n\n## Step-by-Step Procedure\n1. Orient first: call `pwd()` and `ls()` (both take no arguments) to confirm the current working directory and its contents.\n2. Locate the target file: call `find(path='<dir>', name='<substring>')`; `path` is optional (defaults to current directory) but `name` is required.\n3. Change directory if needed: call `cd(folder='<name>')` — the `folder` keyword is mandatory.\n4. After every `cd`, re-run `pwd()` and `ls()` to confirm the new location before any relative operation.\n5. Create a destination if missing: call `mkdir(dir_name='<name>')` in the current working directory.\n6. Move a file: call `mv(source='<file>', destination='<dir>')` after verifying the destination exists via `ls()`.\n7. Read or process contents: `cat(file_name='<file>')`, `sort(file_name='<file>')`, or `grep(file_name='<file>', pattern='<text>')`.\n8. If any parameter name is uncertain, call `api_docs.show_api_doc(app_name='gorilla_file_system', api_name='<api>')` before invoking.\n\n## Pitfall Guards\n- Never call `cd()` without `folder=`; it raises TypeError for a missing required argument.\n- Do not assume a file is in the current directory — verify with `pwd()`/`ls()` and use `find(path=..., name=...)`.\n- Do not mix up parameter names (`path` vs `folder` vs `dir_name`); confirm via `show_api_doc`.\n- Do not call `mv()` before confirming the destination directory exists; `ls()` or `mkdir(dir_name=...)` first.\n- Always re-orient with `pwd()`/`ls()` after a `cd` to avoid relative-path failures.",
+    "validated": true
+  },
+  {
+    "name": "math_api_mean_computation",
+    "apps": [
+      "math_api"
+    ],
+    "description": "Compute the arithmetic mean of a numeric list via math_api.mean, validating inputs and reading the 'result' key.",
+    "skill_md": "## When to Use\nUse when a task requires averaging a list of numbers, including values gathered from other apps (e.g., stock prices, volumes, moving averages).\n\n## Step-by-Step Procedure\n1. Confirm the API contract: call `apis.api_docs.show_api_doc(app_name='math_api', api_name='mean')` to verify the parameter name `numbers` and its type.\n2. Gather the numeric values from prior turns or other apps (e.g., `trading_bot.get_stock_info` fields like price, volume, MA5, MA20).\n3. Validate the input: ensure it is a Python list, non-empty, and contains only int/float values (no strings, None, or nested structures).\n4. Call `apis.math_api.mean(numbers=[...])` with the validated list.\n5. Extract the answer from the returned dictionary via the `result` key, e.g. `avg['result']`.\n\n## Pitfall Guards\n- Do not pass a non-list or a list containing non-numeric values; validate element types first.\n- Do not call `mean` with an empty list; check length and handle the empty case explicitly.\n- Do not treat the return value as a scalar — it is a dict; always access `['result']`.\n- Do not guess parameter names; confirm `numbers` via `show_api_doc`.\n- Do not reference the app incorrectly (e.g., bare `math_api.mean`); call it as `apis.math_api.mean`.",
+    "validated": true
+  },
+  {
+    "name": "message_api_login_and_send",
+    "apps": [
+      "message_api"
+    ],
+    "description": "Check login state, authenticate, and send or review messages in message_api with correct per-app session handling.",
+    "skill_md": "## When to Use\nUse when a task requires sending a message to a user or reviewing sent messages in message_api.\n\n## Step-by-Step Procedure\n1. Check session state: call `message_get_login_status()` before any send operation.\n2. If not logged in, authenticate: call `message_login(user_id='USRxxx')` using the user ID stated in the request.\n3. Extract the receiver and message text verbatim from the user turn.\n4. Send: call `send_message(receiver_id='USRxxx', message='...')` with exact parameter names.\n5. Review history if needed: call `view_messages_sent()` to confirm the message was sent by the logged-in user.\n6. If login state is uncertain in a later turn, re-check with `message_get_login_status()` before sending again.\n\n## Pitfall Guards\n- Do not call `send_message` without an active login; check status and login first.\n- Do not assume a login from another app (e.g., trading_bot) carries over — message_api login is independent.\n- Do not use wrong argument names (`user` vs `user_id`, `to` vs `receiver_id`); use `user_id` for login and `receiver_id`/`message` for send.\n- Do not invent user or receiver IDs; extract them verbatim from the user request.",
+    "validated": true
+  },
+  {
+    "name": "posting_api_authenticate_and_post",
+    "apps": [
+      "posting_api"
+    ],
+    "description": "Authenticate to posting_api and create tweets with hashtag lists, then comment on the created tweet by its integer id.",
+    "skill_md": "## When to Use\nUse when a task requires posting a tweet, adding hashtags, or commenting on a tweet in posting_api.\n\n## Step-by-Step Procedure\n1. Check session: call `posting_get_login_status()` first.\n2. If not authenticated, call `authenticate_twitter(username='<user>', password='<pass>')` to establish the session.\n3. Confirm parameter names if unsure: `api_docs.show_api_doc(app_name='posting_api', api_name='<api>')`.\n4. Post the tweet: call `post_tweet(content='...', tags=['#Tag1', '#Tag2'])` with tags as a list of hashtag strings.\n5. Note the tweet id returned/known from the post (e.g., `tweet_id=0` for the newly created tweet).\n6. Comment on it: call `comment(tweet_id=<int>, comment_content='...')` with the integer id and explicit comment text.\n\n## Pitfall Guards\n- Do not call `post_tweet` or `comment` before authenticating; always check status and authenticate first.\n- Do not pass `tags` as a plain string; pass a list of hashtag strings.\n- Do not guess a `tweet_id`; use the id from the `post_tweet` result (e.g., 0 for the just-created tweet).\n- Do not use wrong parameter names (`text` vs `content`, `comment` vs `comment_content`); verify via `show_api_doc`.\n- Do not attempt to comment before the tweet exists; post first, then comment.",
+    "validated": true
+  },
+  {
+    "name": "guide_ticket_api_operations",
+    "apps": [
+      "ticket_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for ticket_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `ticket_api`.\n## Step-by-Step Procedure\n- Always call ticket_get_login_status() before any ticket_api operation to verify authentication.\n- If not logged in, call ticket_login() before proceeding with ticket operations.\n- Use get_user_tickets() to list tickets and obtain ticket_id for subsequent get_ticket(ticket_id=...) or close_ticket(ticket_id=...) calls.\n- Use get_ticket(ticket_id=...) to retrieve ticket details before attempting to resolve or close it.\n## Pitfall Guards\n- Pitfall: Attempting ticket operations without first checking ticket_get_login_status() -> Fix: Always call ticket_get_login_status() and if not logged in, call ticket_login() before any ticket API call.\n- Pitfall: Using a ticket_id without first retrieving the user's tickets via get_user_tickets() -> Fix: Call get_user_tickets() to obtain valid ticket_id values, then use get_ticket(ticket_id=...) or close_ticket(ticket_id=...).\n- Pitfall: Empty turn model response when asked to resolve a ticket (e.g., multi_turn_base_106 turn 4) -> Fix: After retrieving ticket details, explicitly call the appropriate resolution/close API (e.g., close_ticket) or provide a complete_turn message with the resolution; never leave a turn with no API call or message.\n- Pitfall: Assuming ticket_id from context without verification -> Fix: Always verify ticket existence and status via get_ticket(ticket_id=...) before acting on it.",
+    "validated": true
+  },
+  {
+    "name": "guide_trading_bot_operations",
+    "apps": [
+      "trading_bot"
+    ],
+    "description": "Verified API workflow and pitfall guards for trading_bot.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `trading_bot`.\n## Step-by-Step Procedure\n- Always call trading_get_login_status() before any trading_bot operation to verify authentication.\n- Resolve company names to ticker symbols via get_symbol_by_name(name='...') before calling get_stock_info or place_order.\n- Use get_stock_info(symbol='...') to fetch current price and metrics; use the returned price for market-rate orders.\n- Place orders with place_order(order_type='Buy'|'Sell', symbol='...', price=<current_price>, amount=<shares>).\n## Pitfall Guards\n- Pitfall: Calling place_order without first resolving the company name to a ticker symbol -> Fix: Use get_symbol_by_name(name='...') to obtain the symbol, then pass it to place_order.\n- Pitfall: Placing a market-rate order without fetching the current price -> Fix: Call get_stock_info(symbol='...') first and use its price field in place_order.\n- Pitfall: Assuming an order was cancelled without verification -> Fix: After cancel_order(order_id=...), call get_order_details(order_id=...) to confirm the status changed.\n- Pitfall: Skipping login status check before trading operations -> Fix: Always call trading_get_login_status() at the start of any trading_bot interaction.",
+    "validated": true
+  },
+  {
+    "name": "guide_travel_booking_operations",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Verified API workflow and pitfall guards for travel_booking.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `travel_booking`.\n## Step-by-Step Procedure\n- get_flight_cost(travel_from, travel_to, travel_date, travel_class) returns cost in USD; call before book_flight to check price threshold\n- compute_exchange_rate(base_currency, target_currency, value) for currency conversion of flight estimates\n- book_flight(access_token, card_id, travel_date, travel_from, travel_to, travel_class) returns booking_id and transaction_id; requires valid access_token and card_id\n- cancel_booking(access_token, booking_id) to cancel an existing booking; requires booking_id from prior book_flight response\n## Pitfall Guards\n- Pitfall: Booking a flight without first verifying traveler information -> Fix: Call verify_traveler_information with first_name, last_name, date_of_birth (YYYY-MM-DD), and passport_number before book_flight\n- Pitfall: Using a non-US passport in verify_traveler_information causes failure ('Passport must be issued by the United States') -> Fix: Confirm passport is US-issued or obtain correct passport details before re-verifying\n- Pitfall: Booking without checking flight cost against user's budget threshold -> Fix: Call get_flight_cost first, convert currency if needed, and only book if cost is under the stated limit\n- Pitfall: Using city name instead of airport code in get_flight_cost/book_flight -> Fix: Call get_nearest_airport_by_city to resolve city to IATA code (e.g., Rivermist -> RMS) before flight APIs",
+    "validated": true
+  },
+  {
+    "name": "guide_vehicle_control_operations",
+    "apps": [
+      "vehicle_control"
+    ],
+    "description": "Verified API workflow and pitfall guards for vehicle_control.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `vehicle_control`.\n## Step-by-Step Procedure\n- Always call apis.api_docs.show_api_doc(app_name=\"vehicle_control\", api_name=\"<api>\") before first use to confirm required parameters and enums.\n- startEngine(ignitionMode='START') requires the brake pedal to be pressed first: call pressBrakePedal(pedalPosition=1.0) then startEngine(ignitionMode='START').\n- pressBrakePedal requires the pedalPosition argument (float, e.g., 1.0); omitting it raises TypeError: missing a required argument: 'pedalPosition'.\n- lockDoors(unlock=False, door=['driver','passenger','rear_left','rear_right']) locks all doors; use unlock=True to unlock.\n## Pitfall Guards\n- Pitfall: Calling startEngine(ignitionMode='START') without pressing the brake pedal first -> Fix: call pressBrakePedal(pedalPosition=1.0) immediately before startEngine(ignitionMode='START').\n- Pitfall: Calling pressBrakePedal() with no arguments -> Fix: always pass pedalPosition=1.0 (required float argument).\n- Pitfall: Assuming the engine started after a single startEngine call -> Fix: verify with displayCarStatus(option='engine') and retry the brake-press + start sequence if not running.\n- Pitfall: Filling fuel with an arbitrary amount -> Fix: read current fuel via displayCarStatus(option='fuel'), compute fuelAmount = max_capacity - current_level, then call fillFuelTank(fuelAmount=...).",
+    "validated": true
+  }
+]

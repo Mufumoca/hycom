@@ -1,0 +1,134 @@
+{
+  "generated_at_utc": "2026-11-23T05:05:25.182352+00:00",
+  "benchmark": "WorkBench (COLM 2024)",
+  "model": "gpt-6-luna",
+  "train_split_only": true,
+  "num_train_rollouts": 60,
+  "num_train_success": 50,
+  "train_task_ids": [
+    "analytics_002",
+    "analytics_029",
+    "analytics_030",
+    "analytics_041",
+    "analytics_055",
+    "analytics_065",
+    "analytics_075",
+    "analytics_082",
+    "analytics_097",
+    "analytics_116",
+    "calendar_003",
+    "calendar_014",
+    "calendar_024",
+    "calendar_031",
+    "calendar_045",
+    "calendar_057",
+    "calendar_067",
+    "calendar_070",
+    "calendar_083",
+    "calendar_093",
+    "customer_relationship_manager_008",
+    "customer_relationship_manager_016",
+    "customer_relationship_manager_019",
+    "customer_relationship_manager_022",
+    "customer_relationship_manager_029",
+    "customer_relationship_manager_037",
+    "customer_relationship_manager_047",
+    "customer_relationship_manager_055",
+    "customer_relationship_manager_066",
+    "customer_relationship_manager_076",
+    "email_003",
+    "email_009",
+    "email_014",
+    "email_021",
+    "email_037",
+    "email_043",
+    "email_053",
+    "email_065",
+    "email_075",
+    "email_083",
+    "multi_domain_018",
+    "multi_domain_033",
+    "multi_domain_084",
+    "multi_domain_098",
+    "multi_domain_100",
+    "multi_domain_126",
+    "multi_domain_147",
+    "multi_domain_153",
+    "multi_domain_188",
+    "multi_domain_204",
+    "project_management_007",
+    "project_management_017",
+    "project_management_025",
+    "project_management_027",
+    "project_management_030",
+    "project_management_034",
+    "project_management_046",
+    "project_management_058",
+    "project_management_069",
+    "project_management_073"
+  ],
+  "elapsed_perf_s": 122.77,
+  "artifacts": {
+    "awm": {
+      "file": "awm_workflows.json",
+      "sha256": "4967f697f5e29eaa3ca9b02e22d266a2d955dce13423e0b9a3374fab1011dd5d",
+      "bytes": 12260,
+      "count": 16
+    },
+    "wikiskill_wiki": {
+      "file": "wikiskill_wiki.json",
+      "sha256": "8d68d375aac5bb7c4eaebdd709400084f9a6c77971d7b937f5c900b64cac5a4a",
+      "bytes": 13504,
+      "count": 6
+    },
+    "wikiskill": {
+      "file": "wikiskill_cards.json",
+      "sha256": "3df57bffc705d237792015abd5326b5e3d358e153d52e1bf3937ef0a3e6b7aaf",
+      "bytes": 11735,
+      "count": 9
+    },
+    "trove": {
+      "file": "trove_skills.json",
+      "sha256": "b9fddb2be52a73ecdfab594fc46785e0c22d7cca98db71d36e1a281f702647ea",
+      "bytes": 23979,
+      "count": 12
+    },
+    "asi": {
+      "file": "asi_skills.json",
+      "sha256": "eb86c244321a62c12631a0f359dd9d655aa0fdffde26fedfc4911d055b0753db",
+      "bytes": 30241,
+      "count": 12
+    },
+    "hybridskill": {
+      "file": "hybridskill_skills.json",
+      "sha256": "0d8e8b851e74cd454fce9ae14f4d9e5ecbfb04dd878e590bc99873d856a8e8da",
+      "bytes": 40079,
+      "count": 12
+    },
+    "hs_unrouted_all": {
+      "file": "hybridskill_skills.json",
+      "sha256": "0d8e8b851e74cd454fce9ae14f4d9e5ecbfb04dd878e590bc99873d856a8e8da",
+      "bytes": 40079,
+      "count": 12,
+      "note": "Uses hybridskill_skills.json unrouted"
+    },
+    "hs_no_fuzzer": {
+      "file": "hs_no_fuzzer_skills.json",
+      "sha256": "1fbd0cfa0750300230c7a348750e963f87c4092178bd8e31470da30af5848db5",
+      "bytes": 39717,
+      "count": 12
+    },
+    "hs_no_yield": {
+      "file": "hs_no_yield_skills.json",
+      "sha256": "064c038e54fa2709ddb54168f7e462e68eb534812975a0026ce9a40b17863830",
+      "bytes": 34130,
+      "count": 12
+    },
+    "hs_no_write_stage": {
+      "file": "hs_no_write_stage_skills.json",
+      "sha256": "0d8e8b851e74cd454fce9ae14f4d9e5ecbfb04dd878e590bc99873d856a8e8da",
+      "bytes": 40079,
+      "count": 12
+    }
+  }
+}

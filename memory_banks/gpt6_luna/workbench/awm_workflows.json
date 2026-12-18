@@ -1,0 +1,282 @@
+[
+  {
+    "name": "plot_metric_over_time",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Create a chart of one or more analytics metrics over a requested date range.",
+    "steps": [
+      "Step 1: Identify the requested metric or metrics, chart type, and date range; resolve relative dates to explicit start and end dates.",
+      "Step 2: For each metric, call the analytics plotting API with the date range, metric name, and chart type.",
+      "Step 3: Report the generated chart result or results."
+    ],
+    "example_apis": [
+      "apis.analytics.create_plot"
+    ]
+  },
+  {
+    "name": "check_metric_threshold_and_plot",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Check whether a metric crosses a requested threshold during a date range, and create a chart if the condition is met.",
+    "steps": [
+      "Step 1: Determine the metric, comparison operator, threshold, and date range from the request.",
+      "Step 2: Retrieve the metric values for that range and check whether any value satisfies the requested condition.",
+      "Step 3: If the condition is met, create a chart of the metric over the same range using the requested chart type; otherwise, report that it was not met.",
+      "Step 4: Report the check result and include the chart result when one was created."
+    ],
+    "example_apis": [
+      "apis.analytics.total_visits_count",
+      "apis.analytics.create_plot"
+    ]
+  },
+  {
+    "name": "schedule_meeting_when_analytics_threshold_is_met",
+    "apps": [
+      "analytics",
+      "company_directory",
+      "calendar"
+    ],
+    "description": "Use when a meeting should be scheduled only if an analytics metric exceeds a specified threshold during a requested date range.",
+    "steps": [
+      "Step 1: Retrieve the requested metric for the specified date range and check whether any returned value exceeds <threshold>.",
+      "Step 2: If the condition is met, look up the attendee’s email address using <attendee_name>.",
+      "Step 3: Search the requested day for existing calendar events, checking smaller time windows if needed to find availability.",
+      "Step 4: Create a <meeting_duration>-minute event titled <meeting_title> with the attendee at the earliest available time."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.company_directory.find_email_address",
+      "apis.calendar.search_events",
+      "apis.calendar.create_event"
+    ]
+  },
+  {
+    "name": "check_analytics_threshold_and_notify",
+    "apps": [
+      "analytics",
+      "email"
+    ],
+    "description": "Use when a user wants to check whether an analytics metric crossed a threshold during a specified time range and, if it did, notify someone by email.",
+    "steps": [
+      "Step 1: Retrieve the requested metric for the time range <start_date> to <end_date> using the appropriate analytics API.",
+      "Step 2: Check whether any returned value meets the user's threshold condition.",
+      "Step 3: If the condition is met, email <recipient> with subject <subject> and body <message>; otherwise, do not send an email.",
+      "Step 4: Report whether the condition was met and whether an email was sent."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "check_metric_and_create_backlog_task",
+    "apps": [
+      "analytics",
+      "project_management"
+    ],
+    "description": "Use this workflow to check whether an analytics metric crossed a specified threshold during a date range and, if it did, create a task on the relevant board with a due date and an assignee selected by task-completion history.",
+    "steps": [
+      "Step 1: Retrieve the requested metric for the specified date range and check whether any returned value meets the threshold condition.",
+      "Step 2: If the condition is met, search project tasks to identify the person with the most completed tasks matching the relevant category.",
+      "Step 3: Create a task with the requested title on the specified board or list, assign it to that person, and set its due date."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.project_management.search_tasks",
+      "apis.project_management.create_task"
+    ]
+  },
+  {
+    "name": "find_and_cancel_calendar_event",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when asked to cancel a calendar event identified by its name, date, participant, or relative order.",
+    "steps": [
+      "Step 1: Search calendar events using the relevant name, participant, and/or date filters.",
+      "Step 2: Identify the matching event, applying requested ordering such as first, last, or next; confirm the event details before acting.",
+      "Step 3: Delete the selected event using its event ID and report which event was canceled."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.calendar.delete_event"
+    ]
+  },
+  {
+    "name": "find_and_update_calendar_event",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when asked to rename or reschedule an existing calendar event.",
+    "steps": [
+      "Step 1: Search calendar events using the event name, participant, and/or date to locate the intended event.",
+      "Step 2: Select the matching event, applying requested ordering if needed, and determine the new field value from the request.",
+      "Step 3: Update the selected event by its event ID and the appropriate field, such as event_name or event_start; report the change."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.calendar.update_event"
+    ]
+  },
+  {
+    "name": "check_recent_meetings_then_schedule",
+    "apps": [
+      "company_directory",
+      "calendar"
+    ],
+    "description": "Use when you need to check whether you have met with a person recently and, only if not, arrange a meeting in your earliest available slot after a specified start time.",
+    "steps": [
+      "Step 1: Look up the person's email address in the company directory.",
+      "Step 2: Search calendar events for that email within the requested recent time window.",
+      "Step 3: If no matching meeting is found, inspect availability from <start_time> onward and identify the earliest suitable free slot.",
+      "Step 4: Create a calendar event with <meeting_title>, the person's email, the chosen start time, and <duration>."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.calendar.search_events",
+      "apis.calendar.create_event"
+    ]
+  },
+  {
+    "name": "cancel_future_meetings_with_employee",
+    "apps": [
+      "company_directory",
+      "calendar"
+    ],
+    "description": "Use when an employee is leaving or otherwise should no longer have upcoming meetings, and all future calendar events with them need to be canceled.",
+    "steps": [
+      "Step 1: Resolve the employee's email address using the company directory.",
+      "Step 2: Search calendar events for that email from <current_time> onward.",
+      "Step 3: Delete each matching future event, leaving past events unchanged."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.calendar.search_events",
+      "apis.calendar.delete_event"
+    ]
+  },
+  {
+    "name": "check_overdue_tasks_then_schedule_follow_up",
+    "apps": [
+      "company_directory",
+      "project_management",
+      "calendar"
+    ],
+    "description": "Use when you need to check whether a colleague has overdue tasks and, if any are found, schedule a follow-up meeting at the earliest available time in a requested window.",
+    "steps": [
+      "Step 1: Look up the colleague's email address in the company directory.",
+      "Step 2: Search project-management tasks associated with the colleague and determine whether any are overdue.",
+      "Step 3: If overdue tasks exist, inspect calendar availability during <requested_time_window> and find the earliest suitable free slot.",
+      "Step 4: Create a meeting with <meeting_title>, the colleague's email, the chosen start time, and <duration>."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.project_management.search_tasks",
+      "apis.calendar.search_events",
+      "apis.calendar.create_event"
+    ]
+  },
+  {
+    "name": "email_first_event_attendee",
+    "apps": [
+      "calendar",
+      "email"
+    ],
+    "description": "When you need to email the attendee of the earliest event on a specified date with a reminder titled after the event.",
+    "steps": [
+      "Step 1: Search calendar events within <date> and select the event with the earliest start time.",
+      "Step 2: Email the event attendee using their address, set the subject to the event name, and include <reminder_message> in the body."
+    ],
+    "example_apis": [
+      "apis.calendar.search_events",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "add_lead_and_assign_owner",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "description": "When a new lead needs to be added to the CRM and assigned to a named employee.",
+    "steps": [
+      "Step 1: Look up the employee's email address in the company directory using their name.",
+      "Step 2: Add the new person to the CRM as a Lead, using the employee's email as the assignee."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.add_customer"
+    ]
+  },
+  {
+    "name": "reassign_crm_customer",
+    "apps": [
+      "customer_relationship_manager",
+      "company_directory"
+    ],
+    "description": "When an existing CRM customer needs to be reassigned to a different employee.",
+    "steps": [
+      "Step 1: Search the CRM for the customer by name and retrieve their record.",
+      "Step 2: Look up the new owner's email address in the company directory.",
+      "Step 3: Update the customer's CRM record with the new owner's email address."
+    ],
+    "example_apis": [
+      "apis.customer_relationship_manager.search_customers",
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.update_customer"
+    ]
+  },
+  {
+    "name": "send_email_to_directory_contact",
+    "apps": [
+      "company_directory",
+      "email"
+    ],
+    "description": "Use when sending a requested message to a person identified by name, and their email address must be looked up first.",
+    "steps": [
+      "Step 1: Look up the recipient’s email address using their name.",
+      "Step 2: Send an email to that address with the requested subject and message, preserving the supplied wording."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.email.send_email"
+    ]
+  },
+  {
+    "name": "forward_matching_email_to_contact",
+    "apps": [
+      "email",
+      "company_directory"
+    ],
+    "description": "Use when asked to forward an email matching a topic or subject to a named person, optionally within a specified date range.",
+    "steps": [
+      "Step 1: Search emails using the relevant topic, subject, or sender terms; include date bounds if the request specifies a time period.",
+      "Step 2: Identify the matching email to forward, using the requested recency when applicable.",
+      "Step 3: Look up the destination contact’s email address by name.",
+      "Step 4: Forward the selected email to that address."
+    ],
+    "example_apis": [
+      "apis.email.search_emails",
+      "apis.company_directory.find_email_address",
+      "apis.email.forward_email"
+    ]
+  },
+  {
+    "name": "create_assigned_project_task",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "description": "Use when creating a project task with a specified assignee, board or list, and due date.",
+    "steps": [
+      "Step 1: Look up the assignee’s email address in the company directory using their name.",
+      "Step 2: Create a task with the requested title, assignee email, board, list, and due date."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.project_management.create_task"
+    ]
+  }
+]

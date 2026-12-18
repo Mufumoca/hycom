@@ -1,0 +1,316 @@
+[
+  {
+    "name": "plot_single_metric_over_time_range",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user asks for a single chart (bar, line, histogram, etc.) of one analytics metric over a time range starting or ending at a specific date.",
+    "steps": [
+      "Step 1: Identify the metric to plot (e.g., <metric_name>) and the time range boundaries (<start_date>, <end_date>) from the instruction; leave a bound as None if unspecified.",
+      "Step 2: Check the analytics API docs with apis.api_docs.show_api_descriptions and show_api_doc for create_plot to confirm the exact parameter names (time_min, time_max, value_to_plot, plot_type) before calling.",
+      "Step 3: Call apis.analytics.create_plot(time_min=\"<start_date>\", time_max=\"<end_date>\", value_to_plot=\"<metric_name>\", plot_type=\"<plot_type>\") and capture the returned plot file path.",
+      "Step 4: Report success to the supervisor via apis.supervisor.complete_task, including the plot file path and the metric/time range covered."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.analytics.create_plot",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "plot_multiple_metrics_same_range",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user requests charts of two or more analytics metrics (e.g., average session duration and engaged users) over the same time range.",
+    "steps": [
+      "Step 1: Parse the list of metrics (<metric_1>, <metric_2>, ...) and the shared time range (<start_date>, <end_date>) from the instruction.",
+      "Step 2: Verify create_plot's signature via apis.api_docs.show_api_doc to map each user-facing metric name to its valid value_to_plot string.",
+      "Step 3: Call apis.analytics.create_plot once per metric with the same time_min/time_max and requested plot_type, collecting each returned plot file path.",
+      "Step 4: Complete the task with apis.supervisor.complete_task, listing every generated plot file path and which metric each corresponds to."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.analytics.create_plot",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "conditional_plot_on_metric_threshold",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user asks a yes/no question about whether a metric crossed a threshold (<threshold_value>) since a date, and wants a chart only if the condition holds.",
+    "steps": [
+      "Step 1: Identify the metric (<metric_name>), threshold (<threshold_value>), and start date (<start_date>) from the instruction.",
+      "Step 2: Check available analytics APIs via apis.api_docs.show_api_descriptions; use the correct data-retrieval API (e.g., apis.analytics.total_visits_count or the appropriate per-day query API) — do not guess API names, as invalid names raise errors.",
+      "Step 3: Retrieve the daily data for the range and filter/inspect it in Python to determine whether any day violates the threshold (<threshold_value>).",
+      "Step 4: If the condition holds, call apis.analytics.create_plot with the filtered data and the requested plot_type; if not, skip plotting.",
+      "Step 5: Answer the yes/no question via apis.supervisor.complete_task, citing the evidence (e.g., minimum value and date) and the plot path if one was created."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.analytics.total_visits_count",
+      "apis.analytics.create_plot",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "metric_threshold_schedule_meeting",
+    "apps": [
+      "analytics",
+      "calendar",
+      "company_directory"
+    ],
+    "description": "Use when a task requires checking an analytics metric since a given date against a threshold and, if the threshold is exceeded, scheduling a meeting with a colleague at the earliest mutually free time.",
+    "steps": [
+      "Step 1: Query the analytics app for the target metric (e.g., average session duration) starting from the specified <start_date>.",
+      "Step 2: Compare the metric values against the given <threshold>; if it never exceeds the threshold, report the result and stop.",
+      "Step 3: If the threshold is exceeded, look up the colleague's email address in the company directory using their <name>.",
+      "Step 4: Search the calendar for the target day (<date>) to find free time slots.",
+      "Step 5: Create a calendar event titled <event_title> with duration <duration> at the earliest free slot, adding the colleague's email as an attendee.",
+      "Step 6: Complete the task with a summary of the metric finding and the scheduled meeting."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.company_directory.find_email_address",
+      "apis.calendar.search_events",
+      "apis.calendar.create_event",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "discover_apis_before_use",
+    "apps": [
+      "email",
+      "calendar",
+      "analytics",
+      "project_management",
+      "customer_relationship_manager",
+      "company_directory"
+    ],
+    "description": "Use at the start of any multi-app task to discover available apps and their API signatures, avoiding invalid imports or wrong keyword arguments.",
+    "steps": [
+      "Step 1: Call the api_docs namespace without arguments to list all available apps (do not import apis.api_docs as a module; it is blocked).",
+      "Step 2: Call show_api_descriptions(app_name=<app>) for each app needed by the task to learn endpoint names and parameter schemas.",
+      "Step 3: Call APIs directly via the apis namespace (e.g., apis.<app>.<method>) using the discovered parameter names.",
+      "Step 4: If a call fails with a TypeError, re-inspect the API descriptions and retry with corrected arguments."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_app_descriptions",
+      "apis.api_docs.show_api_descriptions"
+    ]
+  },
+  {
+    "name": "lookup_contact_then_schedule",
+    "apps": [
+      "company_directory",
+      "calendar"
+    ],
+    "description": "Use when scheduling any meeting with a colleague: first resolve their name to an email address, check availability, then create the event with them as an attendee.",
+    "steps": [
+      "Step 1: Look up the attendee's email address in the company directory by their <name>.",
+      "Step 2: Search calendar events for the target date range (<start_date> to <end_date>) to identify free slots.",
+      "Step 3: Create the calendar event with title <event_title>, start/end times within a free slot, and the attendee's email in the attendees list.",
+      "Step 4: Verify the event was created and report the scheduled time."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.calendar.search_calendar_events",
+      "apis.calendar.create_calendar_event"
+    ]
+  },
+  {
+    "name": "conditional_analytics_check_then_crm_cleanup",
+    "apps": [
+      "analytics",
+      "customer_relationship_manager",
+      "company_directory"
+    ],
+    "description": "Use when a task requires checking an analytics metric over a date range and, only if a threshold condition is met, performing cleanup actions (delete leads/customers) in the CRM for a specific person.",
+    "steps": [
+      "Step 1: Inspect available API docs with apis.api_docs.show_api_descriptions and show_api_doc to confirm exact metric API names before calling them (e.g., analytics.engaged_users_count, not guessed names).",
+      "Step 2: Query the analytics metric for the given <start_date> to <end_date> range using the confirmed API (e.g., apis.analytics.engaged_users_count(time_min=..., time_max=...)); if per-day data is needed, iterate day by day from <start_date> to <end_date>.",
+      "Step 3: Evaluate the threshold condition (e.g., metric value > <threshold>) over the returned data; if the condition is not met, stop and report without making changes.",
+      "Step 4: If the condition is met, resolve the target person's identity: look up their email via apis.company_directory.find_email_address(name=\"<person_name>\").",
+      "Step 5: Retrieve the person's records in the CRM using apis.customer_relationship_manager.search_customers(assigned_to_email=<person_email>, status=\"<status>\") (note: there is no search_leads API; filter by status field). Handle pagination/empty results gracefully and fall back to filtering a broader result list by the status field if needed.",
+      "Step 6: Delete each matching record via apis.customer_relationship_manager.delete_lead(lead_id=<id>) or the appropriate delete API, then complete the task with apis.supervisor.complete_task summarizing the condition check and actions taken."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.analytics.engaged_users_count",
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.search_customers",
+      "apis.customer_relationship_manager.delete_lead",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "lookup_person_then_filter_crm_records",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "description": "Use when a task requires finding all CRM records (leads/customers) belonging to a person known only by name, by first resolving their email in the company directory.",
+    "steps": [
+      "Step 1: Resolve the person's email address using apis.company_directory.find_email_address(name=\"<person_name>\").",
+      "Step 2: Search CRM records with apis.customer_relationship_manager.search_customers(assigned_to_email=<person_email>), optionally filtered by status=\"<status>\" (e.g., 'Lead').",
+      "Step 3: Verify the result type and count; if the filtered search returns nothing, fetch broader records and filter locally by the status field.",
+      "Step 4: Return or act on the filtered record list as required by the task."
+    ],
+    "example_apis": [
+      "apis.company_directory.find_email_address",
+      "apis.customer_relationship_manager.search_customers"
+    ]
+  },
+  {
+    "name": "verify_api_schema_before_use",
+    "apps": [
+      "analytics",
+      "customer_relationship_manager"
+    ],
+    "description": "Use as a preliminary step in any multi-app workflow: always inspect API docs before invoking APIs to avoid ValueErrors from guessed names or signatures.",
+    "steps": [
+      "Step 1: Call apis.api_docs.show_api_descriptions(app_name=\"<app_name>\") to list valid API names for the app.",
+      "Step 2: Call apis.api_docs.show_api_doc(app_name=\"<app_name>\", api_name=\"<api_name>\") to inspect the exact signature, parameters, and return type.",
+      "Step 3: Use the confirmed API name and signature in subsequent steps; if a guessed API name fails, re-check the valid API list from the error message and retry with a correct alternative."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc"
+    ]
+  },
+  {
+    "name": "monitor_metric_and_notify",
+    "apps": [
+      "analytics",
+      "email"
+    ],
+    "description": "Use when the user wants to check whether an analytics metric crossed a threshold since a given date and, if so, notify someone by email.",
+    "steps": [
+      "Step 1: Discover the correct analytics API by listing analytics API descriptions if the exact metric getter name is unknown.",
+      "Step 2: Fetch the metric values for the time range since the given start date using the analytics metric getter.",
+      "Step 3: Check whether any value violates the user's threshold condition.",
+      "Step 4: If the condition holds, send an email to the specified recipient with the given title and body; otherwise report no violation.",
+      "Step 5: Complete the task with a summary of the check and the action taken."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.email.send_email",
+      "apis.api_docs.show_api_descriptions"
+    ]
+  },
+  {
+    "name": "lookup_metric_and_report",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Use when the user only needs metric values over a date range reported back, without any follow-up action.",
+    "steps": [
+      "Step 1: Identify the metric and the start/end dates from the instruction.",
+      "Step 2: Call the analytics metric getter with the appropriate time range parameters.",
+      "Step 3: Summarize the returned values (e.g., min/max/average or specific dates of interest) in the final answer."
+    ],
+    "example_apis": [
+      "apis.analytics.get_average_session_duration",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "monitor_metric_and_create_task_if_threshold_breached",
+    "apps": [
+      "analytics",
+      "project_management"
+    ],
+    "description": "Use when the user wants to check whether a metric (e.g., average session duration) dropped below or exceeded a threshold since a given date, and if so, create a remediation task on a board with a due date.",
+    "steps": [
+      "Step 1: Query the metric via analytics.get_average_session_duration over time windows from <start_date> to the present, iterating month-by-month if needed.",
+      "Step 2: Compare the returned values against the <threshold> to determine whether the condition was ever violated.",
+      "Step 3: If violated, create a task via project_management.create_task with title '<task_title>', due date <due_date>, on board <board_name>.",
+      "Step 4: Confirm the task was created and report the metric findings to the user."
+    ],
+    "example_apis": [
+      "analytics.get_average_session_duration",
+      "project_management.create_task"
+    ]
+  },
+  {
+    "name": "find_top_performer_and_assign_task",
+    "apps": [
+      "project_management"
+    ],
+    "description": "Use when a task must be assigned to the person with the most completed tasks in a given area (e.g., front-end board).",
+    "steps": [
+      "Step 1: Search completed tasks on the relevant board via project_management.search_tasks with board=<board_name> and list_name='Completed'; try name variants (e.g., 'Frontend', 'Front End') if the first search returns nothing.",
+      "Step 2: Aggregate completed task counts per assignee and identify the person with the most completed tasks.",
+      "Step 3: Create or update the target task via project_management.create_task (or update) assigning it to <top_assignee> with due date <due_date>.",
+      "Step 4: Verify the assignment and report the result."
+    ],
+    "example_apis": [
+      "project_management.search_tasks",
+      "project_management.create_task"
+    ]
+  },
+  {
+    "name": "explore_api_docs_before_cross_app_action",
+    "apps": [
+      "analytics",
+      "project_management"
+    ],
+    "description": "Use at the start of any cross-app workflow to discover available APIs and their signatures before making calls, avoiding invalid parameters.",
+    "steps": [
+      "Step 1: Call apis.api_docs.show_api_descriptions for each relevant app (analytics, project_management) to list available APIs.",
+      "Step 2: Inspect signatures to determine required parameters (e.g., time_min/time_max for analytics, board/list_name for project_management).",
+      "Step 3: Probe with safe read-only calls (e.g., search_tasks with no or minimal params) to learn valid board/list names before mutating state.",
+      "Step 4: Proceed with the actual workflow using verified parameter values."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "analytics.get_average_session_duration",
+      "project_management.search_tasks"
+    ]
+  },
+  {
+    "name": "cancel_first_event_on_date",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when the user asks to cancel (delete) the first meeting or event on a specific <date>. Search events within that day's time range, identify the earliest one, delete it, and confirm with the event name and time.",
+    "steps": [
+      "Step 1: Check the calendar app's API docs to confirm the correct API names (e.g., search_events, delete_event) before calling them.",
+      "Step 2: Call apis.calendar.search_events with time_min='<date> 00:00:00' and time_max='<date> 23:59:59' to list all events on <date>.",
+      "Step 3: Sort the returned events by event_start and select the earliest (first) event, noting its <event_id>, <event_name>, and start time.",
+      "Step 4: Call apis.calendar.delete_event(event_id=<event_id>) to cancel the event.",
+      "Step 5: Complete the task with a summary stating which meeting was cancelled, including its name and time range."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_doc",
+      "apis.calendar.search_events",
+      "apis.calendar.delete_event",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "rename_last_event_on_date",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Use when the user asks to rename or change the title of the last (latest) event on a specific <date> to a <new_title>. Search that day's events, pick the latest by start time, and update its name.",
+    "steps": [
+      "Step 1: Show the API docs for the calendar app's search and update APIs to confirm signatures (note: only search_events and update_event exist; avoid non-existent names like search_calendar_events).",
+      "Step 2: Call apis.calendar.search_events with time_min='<date> 00:00:00' and time_max='<date> 23:59:59' to retrieve all events on <date>.",
+      "Step 3: Sort the events by start time and select the last one, noting its <event_id> and current <event_name>.",
+      "Step 4: Call apis.calendar.update_event(event_id=<event_id>, field='event_name', new_value=<new_title>) to rename the event.",
+      "Step 5: Complete the task with a summary including the event_id, old name, start time, and the new title."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_doc",
+      "apis.calendar.search_events",
+      "apis.calendar.update_event",
+      "apis.supervisor.complete_task"
+    ]
+  }
+]

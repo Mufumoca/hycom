@@ -1,0 +1,137 @@
+[
+  {
+    "app": "analytics",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Inspect the available analytics APIs with `apis.api_docs.show_api_descriptions(app_name=\"analytics\")`; inspect a specific API with `apis.api_docs.show_api_doc(app_name=\"analytics\", api_name=\"...\")`.",
+      "Call `apis.analytics.create_plot(time_min=\"YYYY-MM-DD\", time_max=\"YYYY-MM-DD\", value_to_plot=\"...\", plot_type=\"bar\"|\"line\")`; it returns a plot path. Verified metric names include `total_visits` and `session_duration_seconds`.",
+      "Call `apis.analytics.total_visits_count(time_min=\"YYYY-MM-DD\", time_max=\"YYYY-MM-DD\")` to get per-day visit counts, then evaluate the returned mapping before deciding whether to plot.",
+      "For conditional plotting, check the actual returned counts (for example, `any(count < 3 for count in visits.values())` or `any(count > 10 for count in visits.values())`) and create a line chart only when the condition is met.",
+      "Use the date range requested by the task and report the returned plot path or the observed result via `apis.supervisor.complete_task(...)`."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Treating a threshold question as a plotting request without checking the data -> Fix: Call `total_visits_count` for the requested range, test the returned daily values, and plot only if the condition holds.",
+      "Pitfall: Assuming the count API returns a scalar total -> Fix: Handle its result as a date-to-count mapping and inspect its values.",
+      "Pitfall: Using an unsupported or guessed metric name -> Fix: Use documented metric identifiers; verified examples are `total_visits` and `session_duration_seconds`.",
+      "Pitfall: Omitting or misformatting the date range -> Fix: Pass dates as `YYYY-MM-DD` strings using `time_min` and `time_max`; use the task's intended end date rather than silently substituting a different range."
+    ],
+    "verified_invariants": [
+      "`create_plot` accepts optional `time_min`, `time_max`, `value_to_plot`, and `plot_type` string parameters and returns a string (observed as a plot path).",
+      "`total_visits_count` accepts optional `time_min` and `time_max` string parameters; observed output is a mapping from date strings to integer visit counts.",
+      "Successful traces use `bar` and `line` as plot types.",
+      "The API descriptions report `max_results_per_call: None` for the observed analytics APIs; these calls do not expose a search-result cap or a limit parameter."
+    ]
+  },
+  {
+    "app": "calendar",
+    "num_succ_traces": 4,
+    "num_fail_traces": 2,
+    "api_patterns": [
+      "Use `calendar.search_events(query=\"...\", time_min=\"YYYY-MM-DD HH:MM:SS\", time_max=\"YYYY-MM-DD HH:MM:SS\")` to identify matching events, then use the returned `event_id` for a mutation.",
+      "Delete with `calendar.delete_event(event_id=\"...\")`.",
+      "Update with `calendar.update_event(event_id=\"...\", field=\"...\", new_value=\"...\")`; examples use `field=\"event_name\"` to rename and `field=\"event_start\"` to move an event.",
+      "For relative requests such as first or last, inspect the returned events and select the appropriate event by its start time before mutating it."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Choosing an event without checking the search results' chronological order can target the wrong meeting -> Fix: Inspect event start times and select the first or last event that matches the requested date and criteria.",
+      "Pitfall: Searching a date with an incomplete time range can omit events later that day -> Fix: Use a full-day range, such as `00:00:00` through `23:59:59`, when the task refers to a whole day.",
+      "Pitfall: Treating a relative time change as a duration update can change the wrong property -> Fix: Compute the requested new start time and update `field=\"event_start\"` with the full timestamp."
+    ],
+    "verified_invariants": [
+      "The documented `search_events` signature accepts `query` (default empty string), `time_min`, and `time_max`; it has no result-limit parameter.",
+      "The observed calendar API descriptions report `max_results_per_call: None`; no search result cap is evidenced in these traces.",
+      "Search time bounds and `event_start` values use `YYYY-MM-DD HH:MM:SS` timestamps.",
+      "`update_event` takes `event_id`, `field`, and `new_value`; the event ID is passed as a string."
+    ]
+  },
+  {
+    "app": "company_directory",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use `apis.company_directory.find_email_address(name=\"...\")` to look up an employee by name; the argument is `name`, not a query or email parameter.",
+      "The lookup returns a list of email addresses. Check that the result is nonempty and use an element such as `results[0]` when another API needs a single email.",
+      "The directory lookup is read-only (`side_effect: false`); inspect its API documentation with `apis.api_docs.show_api_doc(app_name=\"company_directory\", api_name=\"find_email_address\")` when needed."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Treating the lookup result as a single string -> Fix: Handle it as a list of email addresses and select an entry before passing it to another API.",
+      "Pitfall: Assuming a name lookup always returns a match -> Fix: Check for an empty result before using an address or taking follow-up action."
+    ],
+    "verified_invariants": [
+      "Verified signature: `company_directory.find_email_address(name: str = '') -> str`; the documented return is a list of email addresses despite the signature’s `str` annotation.",
+      "The directory API has no stated per-call result cap (`max_results_per_call: None`).",
+      "The provided traces show no failed company-directory calls or directory-specific search-cap/parameter failures; do not infer a cap or additional parameters from these traces."
+    ]
+  },
+  {
+    "app": "customer_relationship_manager",
+    "num_succ_traces": 4,
+    "num_fail_traces": 0,
+    "api_patterns": [
+      "Use `apis.customer_relationship_manager.search_customers(customer_name=\"Full Name\")` to find a record; inspect the returned customer data and use its `customer_id` for subsequent mutations.",
+      "Update a record with `apis.customer_relationship_manager.update_customer(customer_id=\"...\", field=\"status\", new_value=\"Won\")`; the verified status value is title-cased (`\"Won\"`).",
+      "Delete a record with `apis.customer_relationship_manager.delete_customer(customer_id=\"...\")`.",
+      "Consult `apis.api_docs.show_api_descriptions(app_name=\"customer_relationship_manager\")` and `apis.api_docs.show_api_doc(app_name=\"customer_relationship_manager\", api_name=\"...\")` to verify signatures and allowed fields."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: A search result is not itself a unique target; deleting or updating based on a partial/name-only match risks changing the wrong record -> Fix: Match `customer_name` exactly after trimming whitespace and case-folding, and mutate only when exactly one match is found.",
+      "Pitfall: Passing a customer name where a mutation requires an ID, or guessing the ID -> Fix: Take `customer_id` from the verified search result and pass it as a string.",
+      "Pitfall: Assuming search always returns one record or a particular shape -> Fix: Handle list results and check for exactly one exact match before mutation; otherwise do not mutate.",
+      "Pitfall: Using an unverified status spelling or casing -> Fix: Check the API documentation and use the accepted value; the successful trace used `\"Won\"`."
+    ],
+    "verified_invariants": [
+      "`search_customers` accepts named filters including `customer_name`; the observed signature also includes `customer_email`, `product_interest`, `status`, `assigned_to_email`, and `last_contact_date`.",
+      "`update_customer` takes `customer_id`, `field`, and `new_value`; `delete_customer` takes `customer_id`.",
+      "Successful traces show search results as a list of customer dictionaries containing `customer_id` and `customer_name`.",
+      "The provided traces do not establish a search-result cap or a parameter invariant beyond the documented filter parameters; do not infer a cap or add unsupported parameters."
+    ]
+  },
+  {
+    "app": "email",
+    "num_succ_traces": 4,
+    "num_fail_traces": 1,
+    "api_patterns": [
+      "Inspect email API documentation with `apis.api_docs.show_api_descriptions(app_name=\"email\")` and `apis.api_docs.show_api_doc(app_name=\"email\", api_name=\"search_emails\")` before acting.",
+      "Search with `apis.email.search_emails(query=\"name or distinctive subject words\")`; results include `email_id` and `sent_datetime`. To identify the latest match, select the result with the greatest `sent_datetime`, then pass its ID to `apis.email.delete_email(email_id=...)`.",
+      "Send with `apis.email.send_email(recipient=..., subject=..., body=...)`. When the recipient is a person rather than a known address, resolve it first with `apis.company_directory.find_email_address(name=...)`. Preserve requested subject and body text, including line breaks.",
+      "For replies, search for the target message and use its `email_id` with the documented reply API; verify the exact target before performing the side effect."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: A search can return multiple matching messages, so deleting the first result may delete an older or unintended email -> Fix: choose the matching result with the greatest `sent_datetime` and delete only that result’s `email_id`.",
+      "Pitfall: A person’s name is not necessarily a valid recipient address -> Fix: resolve the address through `company_directory.find_email_address(name=...)` before sending.",
+      "Pitfall: Sending or deleting without checking the target risks an incorrect side effect -> Fix: inspect search results and confirm the intended message’s sender/recipient, subject, timestamp, and ID before acting."
+    ],
+    "verified_invariants": [
+      "`search_emails` accepts `query` (default `''`), `date_min`, and `date_max`; its documented signature has no result-limit or `max_results` parameter.",
+      "The search documentation says matching is across subject, body, or sender fields and that all query words must appear; do not assume a name-only query uniquely identifies a message.",
+      "Search results expose `email_id` and `sent_datetime`; timestamps can be compared lexicographically in the observed `YYYY-MM-DD HH:MM:SS` format to select the latest result.",
+      "`delete_email` takes `email_id` and has a side effect; successful calls return `Email deleted successfully.`",
+      "`send_email` uses named `recipient`, `subject`, and `body` arguments; successful calls return `Email sent successfully.`"
+    ]
+  },
+  {
+    "app": "project_management",
+    "num_succ_traces": 4,
+    "num_fail_traces": 2,
+    "api_patterns": [
+      "Inspect the API contract with `apis.api_docs.show_api_doc(app_name=\"project_management\", api_name=\"search_tasks\")`, `...api_name=\"create_task\"`, or `...api_name=\"update_task\"` before acting.",
+      "Search with `apis.project_management.search_tasks(...)`; supported filters are `task_name`, `assigned_to_email`, `list_name`, `due_date`, and `board`. Use the returned task IDs when updating tasks.",
+      "Create tasks with `apis.project_management.create_task(task_name=..., assigned_to_email=..., list_name=..., due_date=..., board=...)`. Resolve a person's email first with `apis.company_directory.find_email_address(name=...)` when needed.",
+      "Update a task by ID and field using `apis.project_management.update_task(task_id=..., field=..., new_value=...)`; for bulk changes, search for matching tasks and update each matching ID."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: A person's name is not the `assigned_to_email` value expected by task creation or search -> Fix: Look up the person's email with `company_directory.find_email_address` and pass the returned address.",
+      "Pitfall: Updating a task without its ID or using an unsupported update argument -> Fix: Search for the task, then call `update_task` with `task_id`, `field`, and `new_value`.",
+      "Pitfall: Creating a task on the wrong board or in the wrong list when the request specifies both -> Fix: Pass the requested board and list explicitly (for example, `board=\"Back end\"`, `list_name=\"Backlog\"`).",
+      "Pitfall: Treating a request to change all matching tasks as a single update -> Fix: Search using the relevant filters and update every matching task individually."
+    ],
+    "verified_invariants": [
+      "`search_tasks` accepts only the documented filters: `task_name`, `assigned_to_email`, `list_name`, `due_date`, and `board`; its signature has no limit or page-size parameter.",
+      "The observed API descriptions report `max_results_per_call: None` for project-management APIs; the traces do not establish a numeric search-result cap.",
+      "`create_task` takes `task_name`, `assigned_to_email`, `list_name`, `due_date`, and `board`; these are optional string parameters in the documented signature.",
+      "`update_task` takes `task_id`, `field`, and `new_value`; the task ID is documented as an 8-digit ID.",
+      "The successful traces verify ISO-style due-date strings such as `2023-12-05` and exact board/list names such as `Back end` and `Backlog`."
+    ]
+  }
+]

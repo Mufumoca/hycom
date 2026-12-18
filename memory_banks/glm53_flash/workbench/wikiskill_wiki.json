@@ -1,0 +1,149 @@
+[
+  {
+    "app": "analytics",
+    "num_succ_traces": 4,
+    "num_fail_traces": 3,
+    "api_patterns": [
+      "analytics.create_plot(time_min, time_max, value_to_plot, plot_type) is the canonical plotting API; it takes a time range and a metric name, not raw data arrays.",
+      "Metric names are snake_case metric identifiers like 'total_visits', 'session_duration_seconds', 'user_engaged' — not free-form strings like 'metric'.",
+      "plot_type values include 'bar' and 'histogram'; plot files are saved automatically to paths like 'plots/<start>_<end>_<metric>_<plot_type>.png'.",
+      "Data-retrieval APIs use time_min/time_max (or start_date/end_date) with ISO 'YYYY-MM-DD' date strings, optionally 'YYYY-MM-DD HH:MM:SS'.",
+      "Always call apis.api_docs.show_api_descriptions(app_name='analytics') and show_api_doc before invoking; the valid API set is exactly ['create_plot', 'engaged_users_count', 'get_average_session_duration', 'get_visitor_information_by_id', 'total_visits_count', 'traffic_source_count'] — invented names like 'query_website_visits' raise ValueError.",
+      "For multi-metric requests, issue one create_plot call per metric (e.g., separate calls for session_duration_seconds and user_engaged) rather than passing multiple metrics in one call.",
+      "For conditional tasks (plot only if condition holds), first retrieve data with the count/query API, evaluate the condition in Python, and only call create_plot when the condition is true; report a textual answer otherwise."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling create_plot with invented kwargs like metric=... or data=... -> Fix: create_plot only accepts time_min, time_max, value_to_plot, plot_type; check show_api_doc for the exact signature before calling.",
+      "Pitfall: Assuming a data-query API like 'query_website_visits' exists -> Fix: Only the six documented APIs exist; use total_visits_count / get_average_session_duration / traffic_source_count to fetch metric values, then filter in Python.",
+      "Pitfall: Guessing metric names (e.g., 'visits' vs 'total_visits') -> Fix: Use the exact snake_case metric identifiers from show_api_descriptions output.",
+      "Pitfall: Plotting without verifying the underlying data satisfies the user's condition -> Fix: Retrieve counts first, evaluate the condition (e.g., visits < 3) in Python, and only plot / complete_task with an accurate answer reflecting the data."
+    ],
+    "verified_invariants": [
+      "create_plot signature is exactly (time_min, time_max, value_to_plot, plot_type), all optional strings, returning a saved plot file path string.",
+      "The analytics API surface is fixed: create_plot, engaged_users_count, get_average_session_duration, get_visitor_information_by_id, total_visits_count, traffic_source_count.",
+      "Date/time arguments are ISO strings ('YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS').",
+      "create_plot is a side-effectful API (saves a file); count/query APIs are read-only and safe to call for verification.",
+      "show_api_doc returns the full signature and description; calling it before any analytics API call prevents TypeError/ValueError failures."
+    ]
+  },
+  {
+    "app": "calendar",
+    "num_succ_traces": 4,
+    "num_fail_traces": 1,
+    "api_patterns": [
+      "Discover APIs via apis.api_docs.show_api_descriptions(app_name=\"calendar\") — do NOT import apis.api_docs as a module (sandbox blocks it); call show_api_doc(app_name=..., api_name=...) directly.",
+      "Valid calendar API set is exactly: ['create_event', 'delete_event', 'get_event_information_by_id', 'search_events', 'update_event']. Names like 'search_meetings' or 'search_calendar_events'/'update_calendar_event' raise ValueError.",
+      "calendar.search_events(query: str = '', time_min: str | None = None, time_max: str | None = None) -> str — filter a day with time_min='YYYY-MM-DD 00:00:00' and time_max='YYYY-MM-DD 23:59:59'; there is no 'date' parameter.",
+      "calendar.delete_event(event_id: str | None = None) -> str — event_id is an 8-digit string (e.g. '00000236').",
+      "calendar.update_event(event_id=..., field=..., new_value=...) — rename via field='event_name', new_value='...'.",
+      "search_events returns a list of dicts with keys: event_id, event_name, participant_email, event_start ('YYYY-MM-DD HH:MM:SS'), duration (string minutes).",
+      "Finish with apis.supervisor.complete_task(answer=...) summarizing the action, including event_id and event name/time for verification."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Guessing API names ('search_meetings', 'search_calendar_events', 'update_calendar_event') -> Fix: Always call show_api_descriptions(app_name='calendar') first and use only the returned valid names.",
+      "Pitfall: 'import apis.api_docs as docs' raises ImportError (subprocess sandbox policy blocks module import) -> Fix: Use apis.api_docs.show_api_doc(...) / show_api_descriptions(...) directly without importing.",
+      "Pitfall: Calling search_events(date='2023-12-05') — no 'date' parameter exists -> Fix: Use time_min/time_max spanning the day (00:00:00 to 23:59:59).",
+      "Pitfall: Assuming search_events returns a parsed object with 'id'/'start_time' keys -> Fix: Use the actual keys event_id and event_start; sort by event_start to find first/last event of a day.",
+      "Pitfall: Treating search_events return as non-string -> Fix: It returns a str (JSON-ish); parse/print defensively before indexing."
+    ],
+    "verified_invariants": [
+      "search_events day-window pattern: time_min='YYYY-MM-DD 00:00:00', time_max='YYYY-MM-DD 23:59:59' reliably returns all events for that date.",
+      "Event records always include event_id (8-digit zero-padded string), event_name, participant_email, event_start, duration.",
+      "delete_event and update_event both require the 8-digit event_id string obtained from search_events (or get_event_information_by_id).",
+      "update_event mutates one field at a time via (event_id, field, new_value); field='event_name' for renames.",
+      "First/last event of a day = min/max by event_start after the day-window search.",
+      "Task completion must go through apis.supervisor.complete_task(answer=...)."
+    ]
+  },
+  {
+    "app": "customer_relationship_manager",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "search_customers(customer_name=...) is the correct lookup API; it returns a list of customer dicts including 'customer_id', 'assigned_to_email', 'status', etc.",
+      "update_customer(customer_id=..., field=..., new_value=...) updates a single field of a customer record; field is a plain string like 'status'.",
+      "delete_customer(customer_id=...) removes a customer by ID; no confirmation step is required beyond the call.",
+      "add_customer(customer_name=..., assigned_to_email=..., ...) creates records; assignment uses the assignee's email, not their name.",
+      "Always resolve a customer by search first, then use the returned 'customer_id' for update/delete — never guess IDs.",
+      "To assign to a person, look up their email via company_directory.find_email_address and pass it as assigned_to_email."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: calling search_customers(query=\"Jaden White\") raised TypeError: got an unexpected keyword argument 'query' -> Fix: use the keyword customer_name= for name lookup, not query=.",
+      "Pitfall: assuming field updates take enum-style or composite values -> Fix: pass field as a simple string (e.g. field=\"status\", new_value=\"Won\"); status values are capitalized strings like 'Won', 'Qualified', 'Proposal'.",
+      "Pitfall: guessing customer IDs from memory or instruction text -> Fix: always search_customers first and read customer_id from the returned record before update/delete.",
+      "Pitfall: passing a person's name where an email is required for assignment -> Fix: resolve the assignee via company_directory.find_email_address and pass the email to add_customer(assigned_to_email=...)."
+    ],
+    "verified_invariants": [
+      "search_customers matches on customer_name; results include customer_id, assigned_to_email, customer_email, customer_phone, last_contact_date, product_interest, status, follow_up_by, notes.",
+      "update_customer requires customer_id, field, and new_value; the field name is 'status' for lifecycle changes.",
+      "delete_customer takes only customer_id and returns success on deletion.",
+      "Customer IDs are zero-padded 8-digit strings (e.g. '00000027', '00000052').",
+      "Assignment fields use assignee email addresses, not names.",
+      "Successful completion requires calling apis.supervisor.complete_task(answer=...) after the mutation."
+    ]
+  },
+  {
+    "app": "email",
+    "num_succ_traces": 4,
+    "num_fail_traces": 2,
+    "api_patterns": [
+      "email.search_emails(query: str, date_min: str = None, date_max: str = None) -> list[dict] — query matches sender address or name substring (case-insensitive: 'Nia', 'nia', full address all return same results); returns dicts with keys: email_id, inbox/outbox, sender/recipient, subject, sent_datetime, body.",
+      "email.delete_email(email_id: str) -> str — deletes by ID string (zero-padded, e.g. '00000479'); returns 'Email deleted successfully.'",
+      "email.send_email(...) — resolve recipient's exact address first via company_directory.find_email_address(name=...) rather than guessing.",
+      "email.forward_email(email_id: str, recipient: str) -> str — side-effect API, same ID-based addressing as delete.",
+      "API discovery via apis.api_docs.show_api_descriptions(app_name='email') or show_api_doc(app_name='email', api_name=...); direct 'import apis.api_docs' is blocked by sandbox — always call through the apis.* namespace.",
+      "Determine 'most recent' by sorting search results on sent_datetime, not by result order or email_id.",
+      "Conclude with apis.supervisor.complete_task(answer=...) citing concrete evidence (email_id, subject, sent_datetime) for verification."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: 'import apis.api_docs' raises ImportError (blocked by subprocess sandbox policy) -> Fix: call apis.api_docs.show_api_descriptions(app_name='email') / show_api_doc(...) directly through the apis namespace without importing.",
+      "Pitfall: assuming search_emails returns all matches in one call and deleting only the first page -> Fix: paginate or re-search with multiple query variants (full address, capitalized name, lowercase name) and dedupe email_ids before bulk deletion.",
+      "Pitfall: deleting an email matched only by a loose name query (e.g. 'nia') could hit a different contact with a similar name -> Fix: resolve the exact address via company_directory.find_email_address and verify sender/recipient field on each email_id before delete_email.",
+      "Pitfall: treating 'last email' as the first search result -> Fix: compare sent_datetime across all results and delete the max.",
+      "Pitfall: passing email_id as an int or unpadded string -> Fix: pass the exact zero-padded string ID exactly as returned by search_emails.",
+      "Pitfall: date filters interpreted ambiguously for 'last N days' -> Fix: compute explicit date_min/date_max strings from the latest email timestamp in the environment and verify results fall inside the window.",
+      "Pitfall: finishing without evidence or leaving side effects unverified -> Fix: print the delete/send response, then call supervisor.complete_task with a summary including email_id, subject, and timestamp."
+    ],
+    "verified_invariants": [
+      "search_emails results are deterministic across query casing and format ('Nia' == 'nia' == 'nia.johnson@atlas.com' return identical email_id sets).",
+      "Every returned email dict contains email_id (zero-padded 8-char string), inbox/outbox, sender/recipient, subject, sent_datetime ('YYYY-MM-DD HH:MM:SS'), and body.",
+      "delete_email accepts exactly one email_id per call; bulk deletion requires one call per ID.",
+      "delete_email returns the literal confirmation string 'Email deleted successfully.' on success.",
+      "search_emails is read-only (side_effect: False); delete_email, send_email, and forward_email are side-effect APIs.",
+      "Direct imports of api_docs modules are sandbox-blocked; only apis.<app>.<method> and apis.api_docs.show_* calls execute.",
+      "Tasks are only marked complete via apis.supervisor.complete_task(answer=...), which returns {'status': 'success', 'completed': True, ...}."
+    ]
+  },
+  {
+    "app": "project_management",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "search_tasks returns a plain str error message ('No search parameters provided.') when called with no parameters — always pass at least one filter (board, list_name, or task_name).",
+      "search_tasks returns a list of task dicts; each task dict uses the key 'assigned_to_email' (not 'assignee') for the assignee.",
+      "search_tasks caps results at 100 per call; enumerate all boards (e.g., 'Back end', 'Front end', 'Design') and aggregate across calls to cover the full task set.",
+      "Board/list names are exact-match strings with specific casing (e.g., 'Front End', 'Completed'); wrong casing returns an empty list rather than an error.",
+      "create_task signature: create_task(task_name: str | None = None, assigned_to_email: str | None = None, list_name: str | None = None, due_date: str | None = None, board: str | None = None) -> str.",
+      "Cross-app note: customer_relationship_manager has no 'add_lead' API; valid APIs are ['add_customer', 'delete_customer', 'search_customers', 'update_customer'] — create leads via add_customer(customer_name=..., assigned_to_email=..., status='Lead').",
+      "Always inspect API docs first via apis.api_docs.show_api_descriptions(app_name=...) and show_api_doc(app_name=..., api_name=...) before calling.",
+      "Validate return types defensively: print(type(r), len(r) if isinstance(r, list) else r) before iterating."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: calling search_tasks() with no arguments returns the string 'No search parameters provided.', then iterating it raises TypeError: string indices must be integers -> Fix: always pass at least one search parameter and type-check the result before iterating.",
+      "Pitfall: assuming tasks have an 'assignee' key causes KeyError/TypeError when aggregating -> Fix: use the verified key 'assigned_to_email'.",
+      "Pitfall: calling apis.customer_relationship_manager.add_lead(...) raises ValueError: Unknown api_name 'add_lead' -> Fix: check show_api_descriptions first; use add_customer with status='Lead'.",
+      "Pitfall: a single search_tasks call returns at most 100 tasks, so counting on one call undercounts assignees -> Fix: loop over all boards and extend results before computing aggregates.",
+      "Pitfall: guessing board name casing ('Frontend' vs 'Front End') silently returns 0 results -> Fix: probe candidate names and verify non-empty lists before relying on results.",
+      "Pitfall: filtering search_tasks(board='Front End', list_name='Completed') can return 0 if the list name is wrong even when the board is right -> Fix: fall back to broader searches (e.g., search_tasks(task_name='')) and inspect r[0] to learn valid field values."
+    ],
+    "verified_invariants": [
+      "search_tasks requires at least one non-None filter parameter; parameterless calls return a str error, never a list.",
+      "search_tasks max_results_per_call = 100; full coverage requires per-board pagination/aggregation.",
+      "Task records key the assignee as 'assigned_to_email' with email-format values (e.g., 'carlos.rodriguez@atlas.com').",
+      "APIs return parsed list/dict on success or a plain str confirmation/error message; always isinstance-check before subscripting.",
+      "customer_relationship_manager valid API set is exactly ['add_customer', 'delete_customer', 'search_customers', 'update_customer']; unknown names raise ValueError listing valid APIs.",
+      "analytics.get_average_session_duration(time_min, time_max) returns a dict keyed by date strings mapping to float values, enabling per-day threshold checks.",
+      "Invalid or mismatched board/list_name filters return empty lists (len 0), not errors — empty results do not prove the board does not exist."
+    ]
+  }
+]

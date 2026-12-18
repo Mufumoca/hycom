@@ -1,0 +1,147 @@
+[
+  {
+    "app": "file_system",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Always call apis.api_docs.show_api_doc(app_name='file_system', api_name=...) before calling an endpoint; create_file requires 'file_path' (full path incl. filename), NOT separate directory_path/file_name args — passing directory_path+file_name yields 422 'file_path: field required'.",
+      "Login first: pw = next(p['password'] for p in apis.supervisor.show_account_passwords() if p['account_name'].lower()=='file_system'); ftok = apis.file_system.login(username=<supervisor username>, password=pw)['access_token']. Every file_system API call needs access_token=ftok or it returns 401.",
+      "Paginate list endpoints with a while-loop: page = fn(access_token=ftok, page_index=i, page_limit=20, **kw); out += page; if not page: break — a single call returns only one page.",
+      "Read file contents with apis.file_system.show_file(access_token=ftok, file_path='~/bills/internet_2024.txt'); explore structure with apis.file_system.show_directory_tree(directory_path='~') before assuming paths.",
+      "Create directories with apis.file_system.create_directory(access_token=ftok, directory_path='~/backups') before writing files into them.",
+      "Parse bill text with plain string methods (split, strip) or the csv module; 'io' module is blocked in this environment ('Usage of the following module is not allowed: io')."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling apis.file_system.create_file(directory_path=..., file_name=...) -> 422 validation error 'file_path: field required'. -> Fix: Pass a single file_path argument combining directory and filename: create_file(access_token=ftok, file_path='~/backups/spotify_songs.csv', content=...).",
+      "Pitfall: Calling file_system endpoints before file_system.login -> 401 'access token is missing, invalid or expired'. -> Fix: Fetch password via apis.supervisor.show_account_passwords() and login first; reuse the returned access_token for all subsequent file_system calls.",
+      "Pitfall: Assuming show_directory/show_song-style list endpoints return everything in one call -> silently truncated results. -> Fix: Loop page_index from 0 until an empty page is returned.",
+      "Pitfall: Using `import io` / io.StringIO for CSV building -> Exception: module not allowed. -> Fix: Build CSV with the csv module writing into a plain string, or join lines manually with '\\n'.",
+      "Pitfall: Hardcoding file paths like '~/bills/' without checking they exist -> failures on missing directories. -> Fix: Call show_directory / show_directory_tree first to verify the path, then create_directory if needed.",
+      "Pitfall: Repeatedly re-printing the same api doc in a loop (wasted calls, as seen in trace 6104387_3 with 17 identical show_api_doc calls). -> Fix: Fetch each API doc once, cache it in a variable, and proceed."
+    ],
+    "verified_invariants": [
+      "Every file_system API call requires access_token obtained from apis.file_system.login(username, password), where the password comes from apis.supervisor.show_account_passwords() matched on account_name == 'file_system'.",
+      "create_file takes a single file_path argument (directory + filename combined); there is no separate directory_path/file_name pair.",
+      "List-style endpoints (show_directory, show_directory_tree) are paginated via page_index/page_limit and return [] only when pages are exhausted.",
+      "The io module is disallowed; CSV/text must be built with the csv module or manual string joins.",
+      "Paths are home-relative ('~/...'); create_directory is required before create_file for new subdirectories.",
+      "api_docs.show_api_doc / show_api_descriptions are read-only metadata calls and never require the file_system access_token."
+    ]
+  },
+  {
+    "app": "phone",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Always call apis.phone.login(username=..., password=...) first and capture the access_token: tok = apis.phone.login(username=..., password=...)[\"access_token\"]; every subsequent phone API call requires access_token=tok.",
+      "Phone login username is typically a phone number (e.g., \"3155673041\"), NOT an email; using the email credential from supervisor.show_account_passwords() for phone.login raises 401 'Invalid credentials'.",
+      "Use apis.supervisor.show_account_passwords() and match on account_name==\"phone\" to get the correct phone credential instead of reusing another app's password.",
+      "phone.search_contacts(name=\"...\") returns contact dicts with fields like first_name, last_name, phone_number; use an empty name string (name=\"\") to list all contacts and build a name->phone_number mapping.",
+      "phone.search_text_messages(access_token=tok, query=\"...\", phone_number=\"...\") filters messages by content and counterpart phone number; use it to locate an existing conversation thread before replying.",
+      "phone.send_text_message(phone_number=..., message=..., access_token=tok) sends to the raw phone_number string obtained from search_contacts, not to a contact name.",
+      "Consult apis.api_docs.show_api_doc(app_name=\"phone\", api_name=\"...\") before calling to confirm exact parameter names; guessed API names (e.g., show_received_payments style guesses) raise 422 'No APIs with name ... found'."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling phone.search_contacts without an access_token -> Fix: Always login first and pass access_token=tok_phone to every phone API call; all phone endpoints are authenticated.",
+      "Pitfall: Logging into phone with an email username / another app's password -> Fix: Use the phone-number username and the password matched to account_name=='phone' from supervisor.show_account_passwords().",
+      "Pitfall: Guessing phone API names without checking docs, causing 422 errors -> Fix: Call apis.api_docs.show_api_descriptions(app_name=\"phone\") and show_api_doc for the exact endpoint before use.",
+      "Pitfall: Sending messages to a contact by name or guessed number -> Fix: Resolve the recipient's exact phone_number via phone.search_contacts first, then pass that string to send_text_message.",
+      "Pitfall: Assuming login returns a token string directly -> Fix: Extract the token with [\"access_token\"] from the login response dict."
+    ],
+    "verified_invariants": [
+      "Every phone API endpoint except login requires a valid access_token; missing/expired tokens yield 401 with message 'You are either not authorized to access this phone API endpoint or your access token is missing, invalid or expired.'",
+      "phone.login returns a dict containing 'access_token'; wrong credentials yield 401 'Invalid credentials'.",
+      "phone.search_contacts matches contacts by name substring and returns phone_number fields usable directly in send_text_message and search_text_messages.",
+      "Invalid or nonexistent API names return 422 with 'No APIs with name <name> found for the <app> app.'",
+      "Access tokens are per-app: a venmo or simple_note token cannot authenticate phone endpoints; each app needs its own login."
+    ]
+  },
+  {
+    "app": "simple_note",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "simple_note.login(username=<email>, password=<password>) returns a dict; extract access_token via [\"access_token\"] before calling any other simple_note API.",
+      "simple_note.search_notes(access_token=..., query=...) returns a list of note summaries (note_id, title); use query keywords from the task (e.g., \"movie\", \"dinner\") to find the relevant note.",
+      "simple_note.show_note(note_id=..., access_token=...) returns full note content; call it after search_notes to read the actual data (movie titles, per-person shares).",
+      "simple_note.show_notes(access_token=..., page_index=N) is paginated; loop page_index from 0 until an empty list is returned to enumerate all notes when search is insufficient.",
+      "Passwords for all apps come from apis.supervisor.show_account_passwords(); map account_name -> password rather than guessing.",
+      "Typical workflow: show_account_passwords -> simple_note.login -> search_notes -> show_note -> use note content in downstream app (phone.send_text_message, venmo.create_payment_request)."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling simple_note.search_notes / phone.search_contacts without an access_token (or with access_token=None) raises 401 -> Fix: Always login first and pass the returned access_token explicitly to every authenticated API call.",
+      "Pitfall: Assuming the same credentials work across apps; phone.login with the simple_note email/password returned 401 'Invalid credentials' -> Fix: Look up each app's credentials separately via supervisor.show_account_passwords() and use the correct username format per app (phone uses phone number, simple_note uses email).",
+      "Pitfall: Treating login's return value as the token itself -> Fix: login returns a dict; defensively extract r[\"access_token\"] (guard with isinstance check) before use.",
+      "Pitfall: Reading only note titles from search_notes and acting on them -> Fix: Always call show_note on the matched note_id to get full content (shares, movie lists) before downstream actions.",
+      "Pitfall: Processing only the first page of paginated listings (notes, transactions) and missing records -> Fix: Iterate page_index starting at 0 until an empty page is returned, then aggregate."
+    ],
+    "verified_invariants": [
+      "Every authenticated simple_note endpoint requires a valid access_token obtained from simple_note.login; missing/invalid tokens yield HTTP 401.",
+      "simple_note.login requires the account email and the exact password from supervisor.show_account_passwords(); wrong credentials yield 401 'Invalid credentials'.",
+      "search_notes returns note metadata only; note content is only available via show_note(note_id).",
+      "List endpoints (show_notes and counterparts in other apps) are paginated with page_index starting at 0; an empty list signals the end.",
+      "Access tokens are per-app: a simple_note token cannot authorize phone or venmo calls, and vice versa."
+    ]
+  },
+  {
+    "app": "spotify",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Login flow: retrieve password via apis.supervisor.show_account_passwords() filtering account_name=='spotify', then call apis.spotify.login(username=..., password=...) and extract ['access_token'] from the response.",
+      "All authenticated spotify endpoints require access_token=<token> as a keyword argument; omitting it yields 401 'not authorized / token missing, invalid or expired'.",
+      "Library endpoints (show_playlist_library, show_song_library, show_album_library) are paginated: loop page_index starting at 0, appending results until an empty page is returned.",
+      "show_playlist_library returns playlist metadata with 'song_ids' (not nested song objects); fetch per-song details via apis.spotify.show_song(song_id=sid).",
+      "show_song returns public fields like 'title' and 'like_count'; per-user private fields like 'play_count' require apis.spotify.show_song_privates(song_id=..., access_token=...).",
+      "Always inspect api_docs.show_api_descriptions(app_name='spotify') and show_api_doc before calling endpoints to confirm parameter names and response schemas.",
+      "Finish with apis.supervisor.complete_task(answer=...)."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: accessing pl['id'] on playlist library entries raised KeyError because library items use a different key (e.g. 'playlist_id') -> Fix: print one library item and inspect its actual keys before indexing.",
+      "Pitfall: calling show_song_library without a valid access_token raised 401 -> Fix: pass the access_token obtained from spotify.login to every authenticated call.",
+      "Pitfall: min(songs, key=lambda s: s['play_count']) raised KeyError because play_count is not in show_song's public response -> Fix: call spotify.show_song_privates(song_id=..., access_token=...) to get play_count per song.",
+      "Pitfall: 'import apis' / module-level import of apis is disallowed in the execution environment -> Fix: use the pre-provided apis object directly, never import it.",
+      "Pitfall: hardcoding a password string is fragile and can fail -> Fix: dynamically fetch the password from apis.supervisor.show_account_passwords() filtered by account_name=='spotify'.",
+      "Pitfall: reading only page 0 of a paginated library misses songs -> Fix: while-loop over page_index until an empty batch is returned.",
+      "Pitfall: recomputing show_song for duplicate song ids across playlists wastes calls -> Fix: deduplicate with a seen set of song_ids."
+    ],
+    "verified_invariants": [
+      "spotify.login returns a dict containing 'access_token'; this token is required by all authenticated spotify endpoints.",
+      "Paginated library endpoints accept page_index (0-based) and return an empty list when exhausted.",
+      "show_playlist_library items contain song_ids lists; individual song data comes from show_song(song_id=...).",
+      "play_count is private per-user data available only via show_song_privates with an access_token; like_count and title are public via show_song.",
+      "The supervisor account passwords endpoint is the canonical source for the spotify password; the supervisor username/email (e.g. joyce-weav@gmail.com, glenn.burton@gmail.com) is used as the spotify login username.",
+      "Task completion is signaled via apis.supervisor.complete_task(answer=...)."
+    ]
+  },
+  {
+    "app": "venmo",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Always fetch API docs first: apis.api_docs.show_api_descriptions(app_name='venmo') then show_api_doc for each endpoint before calling. Guessed endpoint names like 'show_received_payments' fail with 422; the real endpoint is show_transactions with direction filters.",
+      "Login pattern: pw = next(a for a in apis.supervisor.show_account_passwords() if a['account_name']=='venmo')['password']; tok = apis.venmo.login(username=..., password=pw)['access_token']. Each app (venmo, phone) has its OWN credentials and its OWN access_token; never reuse one app's password/token for another.",
+      "Pagination invariant: loop page_index starting at 0, pass page_limit (e.g. 20), break when the returned list is empty, accumulate results across pages before filtering.",
+      "show_transactions supports filters: direction='sent'/'received', min_created_at='YYYY-MM-DD' (ISO date string). Filter further in Python (e.g. match receiver['email'] against a contact set).",
+      "Transaction objects expose receiver.email / sender identity as nested dicts; match friends/roommates via phone.search_contacts results (contacts have 'relationships' field, e.g. 'roommate').",
+      "Mutating actions: venmo.like_transaction(...) and venmo.create_transaction_comment(...) require the venmo access_token and a transaction id from show_transactions results.",
+      "Identify people via phone.search_contacts (query or full pagination with access_token=phone_token), then map to venmo transactions by email."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling a guessed API name (show_received_payments) -> 422 'No APIs with name ... found'. -> Fix: Always call show_api_descriptions/show_api_doc first to confirm exact endpoint names and parameters.",
+      "Pitfall: Calling an authenticated API (e.g. phone.search_contacts) without a valid access_token -> 401. -> Fix: Login to that specific app first and pass access_token explicitly to every call.",
+      "Pitfall: Reusing the venmo password for phone.login (or vice versa) -> 401 'Invalid credentials'. -> Fix: Each app has its own account_name entry in supervisor.show_account_passwords(); look up the password per app.",
+      "Pitfall: Logging in with the wrong username identifier (email vs phone number) -> 401 'Invalid credentials'. -> Fix: Use the identifier matching the account (email for venmo/phone accounts; phone number also worked for phone.login in one trace).",
+      "Pitfall: Assuming one page of results is complete. -> Fix: Paginate with page_index incrementing from 0 until an empty page is returned, then aggregate.",
+      "Pitfall: Filtering transactions by name only (ambiguous duplicates). -> Fix: Match on stable keys like receiver['email'] collected from contacts."
+    ],
+    "verified_invariants": [
+      "Every venmo API call except login requires access_token obtained from apis.venmo.login(...)'s 'access_token' field.",
+      "Credentials come only from apis.supervisor.show_account_passwords(), keyed by 'account_name'; venmo and phone credentials are distinct.",
+      "show_transactions returns list pages; empty list signals end of pagination; page_index is 0-based.",
+      "Date filters use ISO 'YYYY-MM-DD' strings via min_created_at; 'last 7 days including today' and 'since Jan 1' are computed as dates and passed to this filter, with residual filtering in Python.",
+      "Actions like like_transaction and create_transaction_comment operate on transaction ids obtained from show_transactions output.",
+      "Task ends with apis.supervisor.complete_task(answer=...)."
+    ]
+  }
+]

@@ -1,0 +1,83 @@
+[
+  {
+    "name": "analytics_check_threshold_then_plot",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Check daily visit counts over a requested date range and create a line chart only if the specified threshold condition is met.",
+    "skill_md": "## When to Use\nUse when a request asks whether daily visits cross a threshold and conditionally requests a chart.\n\n## Step-by-Step Procedure\n1. Use the exact requested date range, formatted as `YYYY-MM-DD`.\n2. Call `apis.analytics.total_visits_count(time_min=\"YYYY-MM-DD\", time_max=\"YYYY-MM-DD\")` and inspect the returned date-to-count mapping.\n3. Evaluate the requested condition against the actual daily values, such as whether any count is below 3 or above 10.\n4. If and only if the condition is met, call `apis.analytics.create_plot(time_min=\"YYYY-MM-DD\", time_max=\"YYYY-MM-DD\", value_to_plot=\"total_visits\", plot_type=\"line\")`.\n5. Report whether the condition held and, if a plot was created, provide its returned path via `apis.supervisor.complete_task(...)`.\n\n## Pitfall Guards\n- Do not treat the count result as a scalar total; inspect the mapping values.\n- Do not create a plot when the requested condition is false.\n- Use documented metric names and the task's intended end date.",
+    "validated": true
+  },
+  {
+    "name": "analytics_create_metric_plot",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Create a bar or line plot for a documented analytics metric over the date range requested.",
+    "skill_md": "## When to Use\nUse when a request directly asks for a plot of an analytics metric over a specified date range.\n\n## Step-by-Step Procedure\n1. Identify the requested metric and exact date range.\n2. Use a documented metric identifier; verified examples include `total_visits` and `session_duration_seconds`.\n3. Call `apis.analytics.create_plot(time_min=\"YYYY-MM-DD\", time_max=\"YYYY-MM-DD\", value_to_plot=\"...\", plot_type=\"bar\"|\"line\")` with the requested plot type.\n4. Report the returned plot path via `apis.supervisor.complete_task(...)`.\n\n## Pitfall Guards\n- Do not guess metric identifiers; inspect analytics API documentation if uncertain.\n- Format both date bounds as `YYYY-MM-DD` and do not silently change the requested range.\n- Use only supported plot types such as `bar` or `line`.",
+    "validated": true
+  },
+  {
+    "name": "calendar_find_and_delete_event",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Find a calendar event matching the request, verify the target, and delete it.",
+    "skill_md": "## When to Use\nUse when a request asks to delete a specific calendar event.\n\n## Step-by-Step Procedure\n1. Search with `calendar.search_events(query=\"...\", time_min=\"YYYY-MM-DD HH:MM:SS\", time_max=\"YYYY-MM-DD HH:MM:SS\")` using the event description and relevant time bounds.\n2. If the request refers to a whole day, use a full-day range from `00:00:00` through `23:59:59`.\n3. Inspect the returned events and verify the matching event's details and `event_id` before acting.\n4. If the request says first or last, compare matching events' start times and select the correct one chronologically.\n5. Delete the verified target with `calendar.delete_event(event_id=\"...\")`.\n\n## Pitfall Guards\n- Do not delete based only on a vague or partial match; verify the event details.\n- Do not assume search results are ordered appropriately for first/last requests; inspect start times.\n- Do not omit later hours when the request covers an entire day.",
+    "validated": true
+  },
+  {
+    "name": "calendar_update_event",
+    "apps": [
+      "calendar"
+    ],
+    "description": "Locate and update a calendar event's requested field, including renaming or changing its start time.",
+    "skill_md": "## When to Use\nUse when a request asks to rename an event or change a specific event property such as its start time.\n\n## Step-by-Step Procedure\n1. Find the event with `calendar.search_events(query=\"...\", time_min=\"YYYY-MM-DD HH:MM:SS\", time_max=\"YYYY-MM-DD HH:MM:SS\")`.\n2. Inspect the results and verify the intended event; for first/last requests, compare start times explicitly.\n3. Take the verified `event_id` from the matching result.\n4. For a rename, call `calendar.update_event(event_id=\"...\", field=\"event_name\", new_value=\"...\")`.\n5. For a start-time change, compute the requested full timestamp and call `calendar.update_event(event_id=\"...\", field=\"event_start\", new_value=\"YYYY-MM-DD HH:MM:SS\")`.\n\n## Pitfall Guards\n- Do not mutate an event until its identity is verified from search results.\n- Do not confuse a requested start-time change with a duration change.\n- Use full timestamps in `YYYY-MM-DD HH:MM:SS` format.",
+    "validated": true
+  },
+  {
+    "name": "directory_lookup_employee_email",
+    "apps": [
+      "company_directory"
+    ],
+    "description": "Look up an employee's email address by name for a follow-up task.",
+    "skill_md": "## When to Use\nUse when a task needs an employee's email address and provides their name.\n\n## Step-by-Step Procedure\n1. Call `apis.company_directory.find_email_address(name=\"...\")` with the employee's name.\n2. Treat the result as a list of email addresses, even if documentation annotations appear inconsistent.\n3. Check that the list is nonempty.\n4. If a downstream step needs one address, select an entry such as `results[0]` and use that address.\n\n## Pitfall Guards\n- Do not pass a query or email parameter; the lookup argument is `name`.\n- Do not treat the result as a single string without checking its shape.\n- Do not proceed with a follow-up action if no address was found.",
+    "validated": true
+  },
+  {
+    "name": "crm_update_exact_customer",
+    "apps": [
+      "customer_relationship_manager"
+    ],
+    "description": "Update a CRM customer only after finding exactly one record whose name matches the requested customer.",
+    "skill_md": "## When to Use\nUse when a request asks to update a customer's CRM record by name.\n\n## Step-by-Step Procedure\n1. Search with `apis.customer_relationship_manager.search_customers(customer_name=\"Full Name\")`.\n2. Inspect the returned list and compare `customer_name` values to the requested name after trimming whitespace and case-folding.\n3. Proceed only if exactly one result matches; take its `customer_id` as a string.\n4. Verify the requested field and allowed value using `apis.api_docs.show_api_doc(app_name=\"customer_relationship_manager\", api_name=\"update_customer\")` when needed.\n5. Call `apis.customer_relationship_manager.update_customer(customer_id=\"...\", field=\"...\", new_value=\"...\")`.\n\n## Pitfall Guards\n- Do not mutate when there are zero or multiple exact matches.\n- Do not pass a customer name where `customer_id` is required.\n- Do not guess field names or value casing; verify allowed values. The verified status example is `Won`.",
+    "validated": true
+  },
+  {
+    "name": "crm_delete_exact_customer",
+    "apps": [
+      "customer_relationship_manager"
+    ],
+    "description": "Delete a CRM customer record only after confirming exactly one exact name match.",
+    "skill_md": "## When to Use\nUse when a request asks to delete a customer record identified by name.\n\n## Step-by-Step Procedure\n1. Search with `apis.customer_relationship_manager.search_customers(customer_name=\"Full Name\")`.\n2. Inspect the returned list and compare names after trimming whitespace and case-folding.\n3. Proceed only if exactly one result matches the requested customer name.\n4. Take the matched record's `customer_id` and call `apis.customer_relationship_manager.delete_customer(customer_id=\"...\")`.\n\n## Pitfall Guards\n- Do not delete based on a partial name match.\n- Do not proceed if the exact match is missing or ambiguous.\n- Do not guess or substitute a customer ID; use the ID from the verified search result.",
+    "validated": true
+  },
+  {
+    "name": "guide_email_operations",
+    "apps": [
+      "email"
+    ],
+    "description": "Verified API workflow and pitfall guards for email.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `email`.\n## Step-by-Step Procedure\n- Inspect email API documentation with `apis.api_docs.show_api_descriptions(app_name=\"email\")` and `apis.api_docs.show_api_doc(app_name=\"email\", api_name=\"search_emails\")` before acting.\n- Search with `apis.email.search_emails(query=\"name or distinctive subject words\")`; results include `email_id` and `sent_datetime`. To identify the latest match, select the result with the greatest `sent_datetime`, then pass its ID to `apis.email.delete_email(email_id=...)`.\n- Send with `apis.email.send_email(recipient=..., subject=..., body=...)`. When the recipient is a person rather than a known address, resolve it first with `apis.company_directory.find_email_address(name=...)`. Preserve requested subject and body text, including line breaks.\n- For replies, search for the target message and use its `email_id` with the documented reply API; verify the exact target before performing the side effect.\n## Pitfall Guards\n- Pitfall: A search can return multiple matching messages, so deleting the first result may delete an older or unintended email -> Fix: choose the matching result with the greatest `sent_datetime` and delete only that result’s `email_id`.\n- Pitfall: A person’s name is not necessarily a valid recipient address -> Fix: resolve the address through `company_directory.find_email_address(name=...)` before sending.\n- Pitfall: Sending or deleting without checking the target risks an incorrect side effect -> Fix: inspect search results and confirm the intended message’s sender/recipient, subject, timestamp, and ID before acting.",
+    "validated": true
+  },
+  {
+    "name": "guide_project_management_operations",
+    "apps": [
+      "project_management"
+    ],
+    "description": "Verified API workflow and pitfall guards for project_management.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `project_management`.\n## Step-by-Step Procedure\n- Inspect the API contract with `apis.api_docs.show_api_doc(app_name=\"project_management\", api_name=\"search_tasks\")`, `...api_name=\"create_task\"`, or `...api_name=\"update_task\"` before acting.\n- Search with `apis.project_management.search_tasks(...)`; supported filters are `task_name`, `assigned_to_email`, `list_name`, `due_date`, and `board`. Use the returned task IDs when updating tasks.\n- Create tasks with `apis.project_management.create_task(task_name=..., assigned_to_email=..., list_name=..., due_date=..., board=...)`. Resolve a person's email first with `apis.company_directory.find_email_address(name=...)` when needed.\n- Update a task by ID and field using `apis.project_management.update_task(task_id=..., field=..., new_value=...)`; for bulk changes, search for matching tasks and update each matching ID.\n## Pitfall Guards\n- Pitfall: A person's name is not the `assigned_to_email` value expected by task creation or search -> Fix: Look up the person's email with `company_directory.find_email_address` and pass the returned address.\n- Pitfall: Updating a task without its ID or using an unsupported update argument -> Fix: Search for the task, then call `update_task` with `task_id`, `field`, and `new_value`.\n- Pitfall: Creating a task on the wrong board or in the wrong list when the request specifies both -> Fix: Pass the requested board and list explicitly (for example, `board=\"Back end\"`, `list_name=\"Backlog\"`).\n- Pitfall: Treating a request to change all matching tasks as a single update -> Fix: Search using the relevant filters and update every matching task individually.",
+    "validated": true
+  }
+]

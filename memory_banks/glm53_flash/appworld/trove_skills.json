@@ -1,0 +1,128 @@
+[
+  {
+    "name": "skill_get_spotify_queue_song_ids",
+    "apps": [
+      "spotify"
+    ],
+    "signature": "skill_get_spotify_queue_song_ids(apis, username=None)",
+    "docstring": "Apps: spotify, supervisor\nLog in to Spotify (using supervisor-provided password if none given),\nfetch the current song queue, and return (access_token, song_ids).\nHandles queue responses that are lists, dicts with 'songs'/'queue' key,\nor dicts with 'song_id'/'id' entries.\nReturns: (access_token, list_of_song_ids)",
+    "code": "def skill_get_spotify_queue_song_ids(apis, username=None):\n    \"\"\"\n    Apps: spotify, supervisor\n    Log in to Spotify (using supervisor-provided password if none given),\n    fetch the current song queue, and return (access_token, song_ids).\n    Handles queue responses that are lists, dicts with 'songs'/'queue' key,\n    or dicts with 'song_id'/'id' entries.\n    Returns: (access_token, list_of_song_ids)\n    \"\"\"\n    if username is None:\n        username = \"carbrown@gmail.com\"\n    pw = next(p[\"password\"] for p in apis.supervisor.show_account_passwords()\n              if p[\"account_name\"] == \"spotify\")\n    token = apis.spotify.login(username=username, password=pw)[\"access_token\"]\n    try:\n        queue = apis.spotify.show_song_queue(access_token=token)\n    except Exception:\n        queue = apis.spotify.show_current_queue(access_token=token)\n    if isinstance(queue, list):\n        songs = queue\n    elif isinstance(queue, dict):\n        songs = queue.get(\"songs\", queue.get(\"queue\", []))\n    else:\n        songs = []\n    ids = []\n    for s in songs:\n        if isinstance(s, dict):\n            ids.append(s.get(\"song_id\", s.get(\"id\")))\n        else:\n            ids.append(s)\n    return token, [i for i in ids if i is not None]",
+    "utility_score": 91.6
+  },
+  {
+    "name": "skill_compress_and_clean_subdirectories",
+    "apps": [
+      "file_system"
+    ],
+    "signature": "skill_compress_and_clean_subdirectories(apis, base_path, archive_dir_name='vacations', archive_format='zip', username=None)",
+    "docstring": "Apps: file_system, supervisor\nCompress each immediate sub-directory of `base_path` into\n`<base_path>/<archive_dir_name>/<subdir_name>.<archive_format>` and then\ndelete the original sub-directories.\n\nArgs:\n    apis: AppWorld API namespace.\n    base_path: e.g. \"~/photographs\".\n    archive_dir_name: name of directory to store archives in (created if missing).\n    archive_format: \"zip\" or \"tar\".\n    username: optional file_system username; if None, derived from supervisor passwords.\n\nReturns:\n    List of dicts: [{\"spot\": name, \"archive_path\": path, \"deleted\": bool}, ...]",
+    "code": "def skill_compress_and_clean_subdirectories(apis, base_path, archive_dir_name=\"vacations\", archive_format=\"zip\", username=None):\n    \"\"\"\n    Apps: file_system, supervisor\n    Compress each immediate sub-directory of `base_path` into\n    `<base_path>/<archive_dir_name>/<subdir_name>.<archive_format>` and then\n    delete the original sub-directories.\n\n    Args:\n        apis: AppWorld API namespace.\n        base_path: e.g. \"~/photographs\".\n        archive_dir_name: name of directory to store archives in (created if missing).\n        archive_format: \"zip\" or \"tar\".\n        username: optional file_system username; if None, derived from supervisor passwords.\n\n    Returns:\n        List of dicts: [{\"spot\": name, \"archive_path\": path, \"deleted\": bool}, ...]\n    \"\"\"\n    if username is None:\n        passwords = apis.supervisor.show_account_passwords()\n        username = next(p[\"account_name\"] for p in passwords if p[\"account_name\"] == \"file_system\")\n    password = next(p[\"password\"] for p in apis.supervisor.show_account_passwords() if p[\"account_name\"] == \"file_system\")\n    token = apis.file_system.login(username=username, password=password)[\"access_token\"]\n\n    subdirs = apis.file_system.show_directory(\n        access_token=token, directory_path=base_path, entry_type=\"directories\", recursive=False\n    )\n    names = [d if isinstance(d, str) else d.get(\"name\") for d in subdirs]\n\n    archive_dir = base_path.rstrip(\"/\") + \"/\" + archive_dir_name\n    results = []\n    for name in names:\n        archive_path = f\"{archive_dir}/{name}.{archive_format}\"\n        apis.file_system.compress_directory(\n            access_token=token, directory_path=f\"{base_path}/{name}\", archive_path=archive_path, archive_format=archive_format\n        )\n        apis.file_system.delete_directory(access_token=token, directory_path=f\"{base_path}/{name}\")\n        results.append({\"spot\": name, \"archive_path\": archive_path, \"deleted\": True})\n    return results",
+    "utility_score": 91.0
+  },
+  {
+    "name": "skill_spotify_login",
+    "apps": [
+      "spotify"
+    ],
+    "signature": "skill_spotify_login(apis, username=None)",
+    "docstring": "Apps: spotify\nLog in to Spotify and return a valid access token.\n- username: optional Spotify username/email; defaults to the supervisor's spotify account email.\nReturns the access token string.",
+    "code": "def skill_spotify_login(apis, username=None):\n    \"\"\"\n    Apps: spotify\n    Log in to Spotify and return a valid access token.\n    - username: optional Spotify username/email; defaults to the supervisor's spotify account email.\n    Returns the access token string.\n    \"\"\"\n    if username is None:\n        acct = [a for a in apis.supervisor.show_account_passwords() if a['account_name'] == 'spotify']\n        if acct and 'username' in acct[0]:\n            username = acct[0]['username']\n    password = None\n    for p in apis.supervisor.show_account_passwords():\n        if p['account_name'] == 'spotify':\n            password = p['password']\n            break\n    res = apis.spotify.login(username=username, password=password)\n    return res['access_token']",
+    "utility_score": 90.8
+  },
+  {
+    "name": "skill_phone_get_all_alarms",
+    "apps": [
+      "phone"
+    ],
+    "signature": "skill_phone_get_all_alarms(apis, username=None, password=None)",
+    "docstring": "Apps: phone\nLog in to the phone app (fetching the password from supervisor if not given)\nand return (access_token, all_alarms) where all_alarms is a list of every\nalarm across all pages of `show_alarms`.",
+    "code": "def skill_phone_get_all_alarms(apis, username=None, password=None):\n    \"\"\"\n    Apps: phone\n    Log in to the phone app (fetching the password from supervisor if not given)\n    and return (access_token, all_alarms) where all_alarms is a list of every\n    alarm across all pages of `show_alarms`.\n    \"\"\"\n    if username is None:\n        raise ValueError(\"username is required\")\n    if password is None:\n        password = next(p[\"password\"] for p in apis.supervisor.show_account_passwords()\n                        if p[\"account_name\"] == \"phone\")\n    token = apis.phone.login(username=username, password=password)[\"access_token\"]\n    alarms = []\n    page = 0\n    while True:\n        chunk = apis.phone.show_alarms(access_token=token, page_index=page, page_limit=20)\n        if not chunk:\n            break\n        alarms += chunk\n        page += 1\n    return token, alarms",
+    "utility_score": 90.2
+  },
+  {
+    "name": "skill_reply_to_contact_with_note_list",
+    "apps": [
+      "phone",
+      "simple_note"
+    ],
+    "signature": "skill_reply_to_contact_with_note_list(apis, contact_name, first_name=None, note_query='movie', username=None, password=None)",
+    "docstring": "Apps: phone, simple_note\nEnd-to-end: log into phone and simple_note, find a contact, collect notes\nmatching a query, and text the contact a comma-separated list of note titles.\nArgs:\n    contact_name: contact's last name (search query).\n    first_name: optional first name to disambiguate.\n    note_query: query used to find notes (default 'movie').\n    username, password: simple_note credentials; if password is None, it is\n        looked up via supervisor.show_account_passwords().\nReturns:\n    The send_text_message response.",
+    "code": "def skill_reply_to_contact_with_note_list(apis, contact_name, first_name=None, note_query=\"movie\",\n                                          username=None, password=None):\n    \"\"\"\n    Apps: phone, simple_note\n    End-to-end: log into phone and simple_note, find a contact, collect notes\n    matching a query, and text the contact a comma-separated list of note titles.\n    Args:\n        contact_name: contact's last name (search query).\n        first_name: optional first name to disambiguate.\n        note_query: query used to find notes (default 'movie').\n        username, password: simple_note credentials; if password is None, it is\n            looked up via supervisor.show_account_passwords().\n    Returns:\n        The send_text_message response.\n    \"\"\"\n    if password is None:\n        creds = apis.supervisor.show_account_passwords()\n        password = creds[username][\"password\"] if username in creds else creds[0][\"password\"]\n    phone_token = apis.phone.login(username=username, password=password)[\"access_token\"]\n    note_token = apis.simple_note.login(username=username, password=password)[\"access_token\"]\n    contact = skill_find_contact_by_name(apis, phone_token, contact_name, first_name=first_name)\n    notes = skill_collect_notes_by_query(apis, note_token, note_query)\n    titles = \", \".join(n[\"title\"] for n in notes)\n    return skill_send_text_to_contact(apis, phone_token, contact, titles)",
+    "utility_score": 90.2
+  },
+  {
+    "name": "skill_login_phone",
+    "apps": [
+      "phone"
+    ],
+    "signature": "skill_login_phone(apis, username=None)",
+    "docstring": "Apps: phone\nLog into the phone app and return the access token.\nIf username is None, uses the first password from supervisor.show_account_passwords().\nReturns the access token string.",
+    "code": "def skill_login_phone(apis, username=None):\n    \"\"\"\n    Apps: phone\n    Log into the phone app and return the access token.\n    If username is None, uses the first password from supervisor.show_account_passwords().\n    Returns the access token string.\n    \"\"\"\n    passwords = apis.supervisor.show_account_passwords()\n    pwd = next((p[\"password\"] for p in passwords if p[\"account_name\"] == \"phone\"),\n               passwords[0][\"password\"] if passwords else None)\n    return apis.phone.login(username=username, password=pwd)[\"access_token\"]",
+    "utility_score": 89.8
+  },
+  {
+    "name": "skill_search_apis",
+    "apps": [
+      "amazon"
+    ],
+    "signature": "skill_search_apis(apis, app_name, keyword)",
+    "docstring": "Apps: api_docs\nFind API names in an app whose name or description contains a keyword,\noptionally returning their full docs.\nParameters:\n    apis: the AppWorld API namespace.\n    app_name: str, app whose APIs to search.\n    keyword: str, case-insensitive substring to match against API names/descriptions.\nReturns:\n    list of dicts: [{\"name\": ..., \"description\": ..., \"doc\": full_api_doc_or_None}]",
+    "code": "def skill_search_apis(apis, app_name, keyword):\n    \"\"\"\n    Apps: api_docs\n    Find API names in an app whose name or description contains a keyword,\n    optionally returning their full docs.\n    Parameters:\n        apis: the AppWorld API namespace.\n        app_name: str, app whose APIs to search.\n        keyword: str, case-insensitive substring to match against API names/descriptions.\n    Returns:\n        list of dicts: [{\"name\": ..., \"description\": ..., \"doc\": full_api_doc_or_None}]\n    \"\"\"\n    keyword = keyword.lower()\n    docs = apis.api_docs.show_api_descriptions(app_name=app_name)\n    results = []\n    for d in docs:\n        if keyword in d[\"name\"].lower() or keyword in str(d.get(\"description\", \"\")).lower():\n            entry = {\"name\": d[\"name\"], \"description\": d.get(\"description\")}\n            try:\n                entry[\"doc\"] = apis.api_docs.show_api_doc(app_name=app_name, api_name=d[\"name\"])\n            except Exception:\n                entry[\"doc\"] = None\n            results.append(entry)\n    return results",
+    "utility_score": 89.8
+  },
+  {
+    "name": "skill_find_account_password",
+    "apps": [
+      "amazon"
+    ],
+    "signature": "skill_find_account_password(apis, account_name)",
+    "docstring": "Apps: supervisor\nLook up the password for a given account from the supervisor's\nstored account passwords.\nReturns: password string, or None if not found.",
+    "code": "def skill_find_account_password(apis, account_name):\n    \"\"\"\n    Apps: supervisor\n    Look up the password for a given account from the supervisor's\n    stored account passwords.\n    Returns: password string, or None if not found.\n    \"\"\"\n    for entry in apis.supervisor.show_account_passwords():\n        if entry.get(\"account_name\") == account_name:\n            return entry.get(\"password\")\n    return None",
+    "utility_score": 89.4
+  },
+  {
+    "name": "skill_fs_login",
+    "apps": [
+      "file_system"
+    ],
+    "signature": "skill_fs_login(apis, app_name='file_system', username=None)",
+    "docstring": "Apps: file_system\nLog in to a file_system-like app using the supervisor's stored passwords.\nReturns the access token string, or None if login fails.",
+    "code": "def skill_fs_login(apis, app_name=\"file_system\", username=None):\n    \"\"\"\n    Apps: file_system\n    Log in to a file_system-like app using the supervisor's stored passwords.\n    Returns the access token string, or None if login fails.\n    \"\"\"\n    if username is None:\n        username = \"paul_mill@gmail.com\"\n    pw = None\n    try:\n        for p in apis.supervisor.show_account_passwords():\n            if p.get(\"account_name\") == app_name:\n                pw = p.get(\"password\")\n                break\n    except Exception:\n        pw = None\n    if pw is None:\n        return None\n    try:\n        resp = getattr(apis, app_name).login(username=username, password=pw)\n        return resp.get(\"access_token\")\n    except Exception:\n        return None",
+    "utility_score": 89.4
+  },
+  {
+    "name": "skill_fs_login_with_supervisor",
+    "apps": [
+      "file_system"
+    ],
+    "signature": "skill_fs_login_with_supervisor(apis, app_name='file_system', username=None)",
+    "docstring": "Apps: supervisor, file_system\nLog in to a file-system-like app using credentials from the supervisor.\n\nArgs:\n    apis: AppWorld API namespace.\n    app_name: app to log into (default \"file_system\").\n    username: optional username; if None, taken from supervisor account passwords.\n\nReturns:\n    access_token string.",
+    "code": "def skill_fs_login_with_supervisor(apis, app_name=\"file_system\", username=None):\n    \"\"\"\n    Apps: supervisor, file_system\n    Log in to a file-system-like app using credentials from the supervisor.\n\n    Args:\n        apis: AppWorld API namespace.\n        app_name: app to log into (default \"file_system\").\n        username: optional username; if None, taken from supervisor account passwords.\n\n    Returns:\n        access_token string.\n    \"\"\"\n    passwords = apis.supervisor.show_account_passwords()\n    entry = next(p for p in passwords if p[\"account_name\"] == app_name)\n    if username is None:\n        username = entry.get(\"username\", entry[\"account_name\"])\n    resp = getattr(apis, app_name).login(username=username, password=entry[\"password\"])\n    return resp[\"access_token\"] if isinstance(resp, dict) else resp",
+    "utility_score": 89.4
+  },
+  {
+    "name": "skill_get_access_token",
+    "apps": [
+      "gmail",
+      "phone",
+      "splitwise",
+      "spotify",
+      "todoist",
+      "venmo"
+    ],
+    "signature": "skill_get_access_token(apis, app_name, username=None)",
+    "docstring": "Apps: spotify, venmo, phone, todoist, splitwise, gmail\nLook up the account password for `app_name` via the supervisor and log in.\nParameters:\n    apis: the AppWorld API namespace.\n    app_name: str, name of the app to log into.\n    username: str or None; if None, uses the first password entry's account_name as username.\nReturns:\n    access_token (str) on success.",
+    "code": "def skill_get_access_token(apis, app_name, username=None):\n    \"\"\"\n    Apps: spotify, venmo, phone, todoist, splitwise, gmail\n    Look up the account password for `app_name` via the supervisor and log in.\n    Parameters:\n        apis: the AppWorld API namespace.\n        app_name: str, name of the app to log into.\n        username: str or None; if None, uses the first password entry's account_name as username.\n    Returns:\n        access_token (str) on success.\n    \"\"\"\n    accounts = apis.supervisor.show_account_passwords()\n    entry = next((a for a in accounts if a[\"account_name\"] == app_name), None)\n    if entry is None:\n        raise ValueError(f\"No saved password for app '{app_name}'\")\n    password = entry[\"password\"]\n    if username is None:\n        username = entry.get(\"username\", entry[\"account_name\"])\n    result = getattr(apis, app_name).login(username=username, password=password)\n    return result[\"access_token\"]",
+    "utility_score": 89.4
+  },
+  {
+    "name": "skill_get_account_passwords",
+    "apps": [
+      "amazon"
+    ],
+    "signature": "skill_get_account_passwords(apis)",
+    "docstring": "Apps: supervisor\nFetch all account passwords from the supervisor and return them as a\ndict mapping account_name -> password for easy lookup.\nReturns: dict[str, str].",
+    "code": "def skill_get_account_passwords(apis):\n    \"\"\"Apps: supervisor\n    Fetch all account passwords from the supervisor and return them as a\n    dict mapping account_name -> password for easy lookup.\n    Returns: dict[str, str].\n    \"\"\"\n    return {p[\"account_name\"]: p[\"password\"] for p in apis.supervisor.show_account_passwords()}",
+    "utility_score": 89.4
+  }
+]

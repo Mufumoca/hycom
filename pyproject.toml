@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hycom"
+version = "1.0.0"
+description = "HyCoM: Hybrid Collaborative Memory Networks with Buffered Iterative Inference for Accelerated Stateful Reasoning"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+  {name = "Yueyu Liu", email = "liuyy2@mails.neu.edu.cn"},
+  {name = "Minghai Jiao", email = "mjiao@mail.neu.edu.cn"},
+]
+dependencies = [
+  "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+benchmarks = [
+  "pandas>=2.0.0",
+  "numpy>=1.24.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["hybridskill*"]

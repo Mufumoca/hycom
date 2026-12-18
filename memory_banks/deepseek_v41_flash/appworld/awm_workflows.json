@@ -1,0 +1,380 @@
+[
+  {
+    "name": "sum_bills_from_directory",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when asked to compute a total cost from bill files stored in a directory of the file system, optionally filtering by bill category and year.",
+    "steps": [
+      "Step 1: Look up the file_system API descriptions and the login API doc, and retrieve account credentials via supervisor.show_account_passwords.",
+      "Step 2: Log in to file_system with the appropriate username/password to obtain an access_token.",
+      "Step 3: List the target bills directory (e.g. <bills_directory>) with show_directory to discover bill subfolders and files.",
+      "Step 4: For each relevant bill file (matching the requested category and year), call show_file to read its contents; if a file is compressed (zip/tar), decompress it first with decompress_file before reading.",
+      "Step 5: Extract the cost amounts from each bill, sum them, and report the total via supervisor.complete_task with the answer."
+    ],
+    "example_apis": [
+      "api_docs.show_api_descriptions",
+      "api_docs.show_api_doc",
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "file_system.decompress_file",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "organize_photos_by_vacation",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when asked to sort photo files in a directory into sub-directories named after trips, based on file creation month mapping to destinations.",
+    "steps": [
+      "Step 1: Look up file_system API docs (login, show_directory, show_file, create_directory, move_file) and get credentials via supervisor.show_account_passwords.",
+      "Step 2: Log in to file_system to obtain an access_token.",
+      "Step 3: List the source photo directory (e.g. <photos_directory>) with show_directory to enumerate all files.",
+      "Step 4: For each file, inspect metadata (e.g. creation date) via show_file to determine which destination it belongs to according to the month-to-destination mapping.",
+      "Step 5: Create the destination sub-directories with create_directory if they do not already exist.",
+      "Step 6: Move each file into its corresponding sub-directory with move_file, preserving the original file name.",
+      "Step 7: Verify the resulting directory structure and complete the task via supervisor.complete_task."
+    ],
+    "example_apis": [
+      "api_docs.show_api_descriptions",
+      "api_docs.show_api_doc",
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "file_system.create_directory",
+      "file_system.move_file",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "inspect_and_read_files",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when you need to explore a file system directory, check file existence, and read file contents to answer a question about stored data.",
+    "steps": [
+      "Step 1: Retrieve file_system API descriptions and login doc, and get credentials via supervisor.show_account_passwords.",
+      "Step 2: Log in to file_system to obtain an access_token.",
+      "Step 3: Use show_directory to browse the target directory and enumerate files.",
+      "Step 4: Optionally use file_exists to confirm specific file paths before reading.",
+      "Step 5: Use show_file to read the contents of each relevant file, decompressing archives with decompress_file when needed.",
+      "Step 6: Aggregate the extracted information and report the result via supervisor.complete_task."
+    ],
+    "example_apis": [
+      "api_docs.show_api_descriptions",
+      "api_docs.show_api_doc",
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.file_exists",
+      "file_system.show_file",
+      "file_system.decompress_file",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "split_bill_and_request_payment",
+    "apps": [
+      "file_system",
+      "phone",
+      "venmo"
+    ],
+    "description": "Use when a shared expense (e.g., a utility bill) was paid by the user and must be split equally among roommates, with the bill receipt stored in the file system. The workflow locates the bill amount, identifies roommates via phone contacts, and sends Venmo payment requests with a description note.",
+    "steps": [
+      "Step 1: Retrieve account credentials via supervisor.show_account_passwords and log in to file_system, phone, and venmo using the corresponding passwords.",
+      "Step 2: In file_system, browse the user's home directory (e.g., show_directory with recursive=True) to locate the bill receipt file (e.g., under a bills/<category>/<date>.txt path) and read it with show_file to extract the total amount.",
+      "Step 3: In phone, search contacts and inspect contact relationships to identify the roommates who share the expense.",
+      "Step 4: Compute the per-person share by dividing the bill amount equally among the user and all roommates.",
+      "Step 5: In venmo, search for each roommate's user account and create a payment request for the computed share with a description note referencing the bill (e.g., '<bill type> bill for <period>').",
+      "Step 6: Verify the sent requests via venmo.show_sent_payment_requests and complete the task."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "phone.login",
+      "phone.search_contacts",
+      "phone.show_contact_relationships",
+      "venmo.login",
+      "venmo.search_users",
+      "venmo.create_payment_request"
+    ]
+  },
+  {
+    "name": "locate_and_read_file_in_home_directory",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when a task requires finding and reading a specific file (e.g., a receipt or document) stored somewhere in the user's file system. The workflow authenticates, explores the directory tree, and reads the target file's contents.",
+    "steps": [
+      "Step 1: Fetch credentials via supervisor.show_account_passwords and log in to file_system to obtain an access token.",
+      "Step 2: Inspect the root and home directories using show_directory (optionally with recursive=True) to map the folder structure and identify candidate paths.",
+      "Step 3: Navigate into relevant subdirectories (e.g., bills/<category>/) to narrow down the target file.",
+      "Step 4: Read the identified file with show_file using its full file_path and the access token, then extract the needed information."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file"
+    ]
+  },
+  {
+    "name": "discover_app_apis_before_use",
+    "apps": [
+      "file_system",
+      "phone",
+      "venmo"
+    ],
+    "description": "Use at the start of a multi-app task when the exact API names or parameters are uncertain. The workflow queries the API documentation to confirm available endpoints and required arguments before invoking them.",
+    "steps": [
+      "Step 1: Call api_docs.show_app_descriptions to list available apps and confirm which apps are relevant to the task.",
+      "Step 2: For each relevant app, call api_docs.show_api_descriptions to list its available APIs.",
+      "Step 3: For the specific APIs needed (e.g., login, directory listing, file reading, contact search, payment request), call api_docs.show_api_doc to confirm parameter names and expected inputs.",
+      "Step 4: Proceed to invoke the confirmed APIs with correct arguments."
+    ],
+    "example_apis": [
+      "api_docs.show_app_descriptions",
+      "api_docs.show_api_descriptions",
+      "api_docs.show_api_doc"
+    ]
+  },
+  {
+    "name": "spotify_library_export_to_csv",
+    "apps": [
+      "spotify",
+      "file_system"
+    ],
+    "description": "Use when the user wants to export a deduplicated list of all songs from their Spotify song library, album library, and playlists into a CSV file in the file system, with Title and Artists columns and artists joined by a separator.",
+    "steps": [
+      "Step 1: Retrieve Spotify account credentials via supervisor.show_account_passwords and log in to Spotify to obtain an access token.",
+      "Step 2: Paginate through spotify.show_song_library, spotify.show_album_library, and spotify.show_playlist_library to collect all songs, albums, and playlists.",
+      "Step 3: For each album and playlist, call spotify.show_album / spotify.show_playlist to expand their track lists, and use spotify.show_song to resolve song titles and artist names.",
+      "Step 4: Deduplicate songs across all sources and build CSV rows with headers 'Title' and 'Artists', joining multiple artists with the requested separator (e.g., '|').",
+      "Step 5: Log in to file_system, ensure the target directory exists (create if needed), and write the CSV content to the specified path such as '~/backups/<filename>.csv' using file_system.create_file.",
+      "Step 6: Verify the file with file_system.show_file, then terminate the Spotify account via spotify.terminate_account or spotify.delete_account as instructed.",
+      "Step 7: Call supervisor.complete_task to finish."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "spotify.login",
+      "spotify.show_song_library",
+      "spotify.show_album_library",
+      "spotify.show_playlist_library",
+      "spotify.show_album",
+      "spotify.show_playlist",
+      "spotify.show_song",
+      "file_system.login",
+      "file_system.directory_exists"
+    ]
+  },
+  {
+    "name": "spotify_account_termination_after_backup",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use when a task requires deleting or terminating a Spotify account after completing a data backup or export operation.",
+    "steps": [
+      "Step 1: Complete the requested backup/export operation first (e.g., writing data to the file system).",
+      "Step 2: Confirm the backup file exists and contains the expected content using file_system.show_file.",
+      "Step 3: Log in to Spotify with the account credentials and call spotify.terminate_account (or spotify.delete_account) to close the account.",
+      "Step 4: Call supervisor.complete_task to mark the task as done."
+    ],
+    "example_apis": [
+      "spotify.login",
+      "spotify.terminate_account",
+      "spotify.delete_account",
+      "file_system.show_file",
+      "supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "discover_and_use_app_apis",
+    "apps": [
+      "spotify",
+      "file_system"
+    ],
+    "description": "Use when starting a multi-app task and the exact API signatures or available endpoints are unknown; discover app and API descriptions before invoking them.",
+    "steps": [
+      "Step 1: Call api_docs.show_app_descriptions to list available apps.",
+      "Step 2: Call api_docs.show_api_descriptions for each relevant app (e.g., spotify, file_system) to list its endpoints.",
+      "Step 3: Call api_docs.show_api_doc for each endpoint you plan to use to learn required parameters and return shapes.",
+      "Step 4: Retrieve credentials via supervisor.show_account_passwords and log in to each app as needed.",
+      "Step 5: Proceed with the task-specific workflow using the discovered APIs."
+    ],
+    "example_apis": [
+      "api_docs.show_app_descriptions",
+      "api_docs.show_api_descriptions",
+      "api_docs.show_api_doc",
+      "supervisor.show_account_passwords",
+      "spotify.login",
+      "file_system.login"
+    ]
+  },
+  {
+    "name": "delete_spam_messages_from_number",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when the user reports that all text and voice messages from a specific phone number are spam and should be deleted.",
+    "steps": [
+      "Step 1: Log in to the phone app using the account credentials obtained from the supervisor password store.",
+      "Step 2: Search text messages filtered by the target phone number, paginating through all result pages until no more messages are returned.",
+      "Step 3: Search voice messages filtered by the same target phone number, paginating through all result pages until no more messages are returned.",
+      "Step 4: Delete each collected text message by its message ID.",
+      "Step 5: Delete each collected voice message by its message ID.",
+      "Step 6: Mark the task complete via the supervisor."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login",
+      "apis.phone.search_text_messages",
+      "apis.phone.search_voice_messages",
+      "apis.phone.delete_text_message",
+      "apis.phone.delete_voice_message",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "shift_and_disable_alarms",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when the user wants to move their go-to-sleep alarm later by a fixed offset (e.g., one hour) and disable all other alarms, such as before a vacation.",
+    "steps": [
+      "Step 1: Log in to the phone app using credentials from the supervisor password store.",
+      "Step 2: List all alarms to identify the go-to-sleep alarm and the remaining alarms.",
+      "Step 3: Update the go-to-sleep alarm's time by adding the requested offset (e.g., one hour later).",
+      "Step 4: Disable every other alarm that is not the go-to-sleep alarm.",
+      "Step 5: Mark the task complete via the supervisor."
+    ],
+    "example_apis": [
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login",
+      "apis.phone.show_alarms",
+      "apis.phone.update_alarm",
+      "apis.supervisor.complete_task"
+    ]
+  },
+  {
+    "name": "discover_phone_api_and_authenticate",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use as a preparatory workflow when interacting with the phone app: inspect available API descriptions and docs, then authenticate before performing message or alarm operations.",
+    "steps": [
+      "Step 1: Show API descriptions for the phone app to discover available endpoints.",
+      "Step 2: Show API docs for the specific endpoints needed (e.g., search/delete messages, show/update alarms, login).",
+      "Step 3: Retrieve account passwords from the supervisor.",
+      "Step 4: Log in to the phone app with the appropriate username and password to obtain an access token for subsequent calls."
+    ],
+    "example_apis": [
+      "apis.api_docs.show_api_descriptions",
+      "apis.api_docs.show_api_doc",
+      "apis.supervisor.show_account_passwords",
+      "apis.phone.login"
+    ]
+  },
+  {
+    "name": "reply_to_contact_with_note_content",
+    "apps": [
+      "phone",
+      "simple_note"
+    ],
+    "description": "Use when a contact has requested information via text message and the answer is stored in a Simple Note note. Retrieve the note content, format it as requested (e.g., comma-separated), and reply to the contact by text.",
+    "steps": [
+      "Step 1: Discover available apps and APIs for phone and simple_note using api_docs.show_app_descriptions and api_docs.show_api_descriptions.",
+      "Step 2: Retrieve account credentials with supervisor.show_account_passwords (and supervisor.show_profile for username/phone/email).",
+      "Step 3: Log in to phone and simple_note using the retrieved credentials to obtain access tokens.",
+      "Step 4: Search phone contacts for the requester by name to obtain their phone number.",
+      "Step 5: Search the requester's text messages to confirm the request and context.",
+      "Step 6: Search simple_note notes (paginating if needed) and open the relevant note with simple_note.show_note to read its content.",
+      "Step 7: Format the note content as requested (e.g., comma-separated titles) and send it to the contact via phone.send_text_message.",
+      "Step 8: Mark the task complete with supervisor.complete_task."
+    ],
+    "example_apis": [
+      "api_docs.show_app_descriptions",
+      "api_docs.show_api_descriptions",
+      "supervisor.show_account_passwords",
+      "supervisor.show_profile",
+      "phone.login",
+      "simple_note.login",
+      "phone.search_contacts",
+      "phone.search_text_messages",
+      "simple_note.search_notes",
+      "simple_note.show_note"
+    ]
+  },
+  {
+    "name": "find_note_by_searching_and_show_content",
+    "apps": [
+      "simple_note"
+    ],
+    "description": "Use when you need to locate a specific note in Simple Note and read its full content. Search notes (possibly across multiple pages), identify the target note by title or tags, then display it.",
+    "steps": [
+      "Step 1: Log in to simple_note using credentials from supervisor.show_account_passwords and the profile email.",
+      "Step 2: Search notes with simple_note.search_notes, iterating page_index until no more results are returned.",
+      "Step 3: Inspect note titles and tags to identify the target note and its note_id.",
+      "Step 4: Retrieve the full note content with simple_note.show_note using the note_id.",
+      "Step 5: Use the note content as needed for the downstream task."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "supervisor.show_profile",
+      "simple_note.login",
+      "simple_note.search_notes",
+      "simple_note.show_note"
+    ]
+  },
+  {
+    "name": "inspect_phone_conversation_with_contact",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when you need to review text message history with a specific contact to understand a request or context before acting.",
+    "steps": [
+      "Step 1: Log in to phone using credentials from supervisor.show_account_passwords and the profile phone number.",
+      "Step 2: Search contacts by name with phone.search_contacts to obtain the contact's phone number.",
+      "Step 3: Retrieve recent messages with phone.search_text_messages using the contact's phone number and a page_limit.",
+      "Step 4: Review sender, receiver, timestamp, and message content to determine the request or context."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "supervisor.show_profile",
+      "phone.login",
+      "phone.search_contacts",
+      "phone.search_text_messages"
+    ]
+  },
+  {
+    "name": "accept_pending_venmo_requests",
+    "apps": [
+      "venmo",
+      "phone"
+    ],
+    "description": "Use when the user asks to accept, approve, or pay all pending Venmo payment requests, optionally filtered by relationship (e.g., roommates, coworkers, friends) that must be resolved via phone contacts.",
+    "steps": [
+      "Step 1: Log in to Venmo using the account credentials obtained from the supervisor password listing.",
+      "Step 2: Retrieve all received payment requests with status 'pending', paginating through results until no more pages are returned.",
+      "Step 3: If the request is scoped to a relationship group (e.g., roommates, coworkers), log in to the phone app, list contact relationships, and search contacts to map sender names/emails to the target group.",
+      "Step 4: Filter the pending requests to only those whose sender matches the requested relationship group (or keep all if no filter was specified).",
+      "Step 5: For each matching request, call approve_payment_request with its payment_request_id.",
+      "Step 6: Mark the task complete via the supervisor once all matching requests are approved."
+    ],
+    "example_apis": [
+      "supervisor.show_account_passwords",
+      "venmo.login",
+      "venmo.show_received_payment_requests",
+      "venmo.approve_payment_request",
+      "phone.login",
+      "phone.show_contact_relationships",
+      "phone.search_contacts",
+      "supervisor.complete_task"
+    ]
+  }
+]

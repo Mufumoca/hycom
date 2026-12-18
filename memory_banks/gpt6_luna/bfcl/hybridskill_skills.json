@@ -1,0 +1,197 @@
+[
+  {
+    "name": "skill_posting_snapshot",
+    "apps": [
+      "posting_api"
+    ],
+    "signature": "skill_posting_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: posting_api — inspect login, following, and target users or tweets.",
+    "code": "def skill_posting_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: posting_api — inspect login, following, and target users or tweets.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    snapshot = {}\n    if hs_has_tool(apis, \"posting_api\", \"posting_get_login_status\"):\n        snapshot[\"login_status\"] = apis.posting_api.posting_get_login_status()\n    if hs_has_tool(apis, \"posting_api\", \"list_all_following\"):\n        snapshot[\"following\"] = apis.posting_api.list_all_following()\n    resolved = {}\n    for t in item_list:\n        entity = {}\n        if t.lstrip(\"#\").isdigit() and hs_has_tool(apis, \"posting_api\", \"get_tweet\"):\n            tweet_id = int(t.lstrip(\"#\"))\n            entity[\"tweet\"] = apis.posting_api.get_tweet(tweet_id=tweet_id)\n            if hs_has_tool(apis, \"posting_api\", \"get_tweet_comments\"):\n                entity[\"comments\"] = apis.posting_api.get_tweet_comments(tweet_id=tweet_id)\n        else:\n            if hs_has_tool(apis, \"posting_api\", \"get_user_stats\"):\n                entity[\"stats\"] = apis.posting_api.get_user_stats(username=t)\n            if hs_has_tool(apis, \"posting_api\", \"get_user_tweets\"):\n                entity[\"tweets\"] = apis.posting_api.get_user_tweets(username=t)\n            if hs_has_tool(apis, \"posting_api\", \"search_tweets\"):\n                entity[\"matching_tweets\"] = apis.posting_api.search_tweets(keyword=t)\n        resolved[t] = entity\n    snapshot[\"resolved\"] = resolved\n    return snapshot",
+    "soft_notes": [
+      "Before comment, follow, retweet, mention, or post actions, authenticate with authenticate_twitter when credentials are supplied; check posting_get_login_status if login state is unclear.",
+      "For post_tweet, pass tags as an array whose tag names start with #, and mentions as an array of usernames using @ conventions.",
+      "Carry out explicit posting requests without asking for confirmation; use the requested content verbatim when specified."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_gorilla_file_system_snapshot",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "signature": "skill_gorilla_file_system_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: gorilla_file_system. Snapshot the current directory and resolve each target as a file search.",
+    "code": "def skill_gorilla_file_system_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: gorilla_file_system. Snapshot the current directory and resolve each target as a file search.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    resolved = {}\n\n    snapshot = {}\n    if hs_has_tool(apis, \"gorilla_file_system\", \"pwd\"):\n        snapshot[\"pwd\"] = apis.gorilla_file_system.pwd()\n    if hs_has_tool(apis, \"gorilla_file_system\", \"ls\"):\n        snapshot[\"ls\"] = apis.gorilla_file_system.ls(a=True)\n    if hs_has_tool(apis, \"gorilla_file_system\", \"find\"):\n        snapshot[\"find\"] = apis.gorilla_file_system.find(path=\".\")\n\n    for t in item_list:\n        if hs_has_tool(apis, \"gorilla_file_system\", \"find\"):\n            resolved[t] = apis.gorilla_file_system.find(path=\".\", name=t)\n        else:\n            resolved[t] = {\"error\": \"find tool is unavailable\"}\n\n    return {\"snapshot\": snapshot, \"resolved\": resolved}",
+    "soft_notes": [
+      "Use the exact schema parameter names: mkdir(dir_name=...), cd(folder=...), and cat(file_name=...); mkdir(folder=...) fails.",
+      "Before cd or moving files, inspect location and contents with pwd()/ls(a=True) or find(path=..., name=...) to verify the target.",
+      "For explicit file operations, execute the requested action directly; do not ask for confirmation."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_vehicle_control_snapshot",
+    "apps": [
+      "vehicle_control"
+    ],
+    "signature": "skill_vehicle_control_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: vehicle_control. Read a vehicle state snapshot and resolve each target as a city zipcode.",
+    "code": "def skill_vehicle_control_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: vehicle_control. Read a vehicle state snapshot and resolve each target as a city zipcode.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    resolved = {}\n    for t in item_list:\n        result = {\"target\": t}\n        if hs_has_tool(apis, \"vehicle_control\", \"get_zipcode_based_on_city\"):\n            result[\"zipcode\"] = apis.vehicle_control.get_zipcode_based_on_city(city=t)\n        resolved[t] = result\n\n    snapshot = {\"status\": {}, \"tire_pressure\": None, \"resolved\": resolved}\n    if hs_has_tool(apis, \"vehicle_control\", \"displayCarStatus\"):\n        for option in (\"fuel\", \"battery\", \"doors\", \"climate\", \"headlights\", \"parkingBrake\", \"brakePedal\", \"engine\"):\n            snapshot[\"status\"][option] = apis.vehicle_control.displayCarStatus(option=option)\n    if hs_has_tool(apis, \"vehicle_control\", \"check_tire_pressure\"):\n        snapshot[\"tire_pressure\"] = apis.vehicle_control.check_tire_pressure()\n    return snapshot",
+    "soft_notes": [
+      "Press the brake pedal before startEngine; train traces show starting without it fails, while pressing it first succeeds.",
+      "Use lockDoors(unlock=False, door=[...]) to secure doors; check displayCarStatus(option='doors') before starting if the user requires doors secured.",
+      "For explicit requests, execute the requested vehicle action without asking for confirmation; verify state with displayCarStatus when needed."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_travel_booking_snapshot",
+    "apps": [
+      "travel_booking"
+    ],
+    "signature": "skill_travel_booking_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: travel_booking — Snapshot travel login, cards, airports, budget years, and resolve each city target.",
+    "code": "def skill_travel_booking_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: travel_booking — Snapshot travel login, cards, airports, budget years, and resolve each city target.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    state = {}\n    if hs_has_tool(apis, \"travel_booking\", \"travel_get_login_status\"):\n        state[\"login\"] = apis.travel_booking.travel_get_login_status()\n    if hs_has_tool(apis, \"travel_booking\", \"get_all_credit_cards\"):\n        state[\"credit_cards\"] = apis.travel_booking.get_all_credit_cards()\n    if hs_has_tool(apis, \"travel_booking\", \"list_all_airports\"):\n        state[\"airports\"] = apis.travel_booking.list_all_airports()\n    if hs_has_tool(apis, \"travel_booking\", \"get_budget_fiscal_year\"):\n        state[\"budget_fiscal_year\"] = apis.travel_booking.get_budget_fiscal_year()\n    resolved = {}\n    for t in item_list:\n        if hs_has_tool(apis, \"travel_booking\", \"get_nearest_airport_by_city\"):\n            resolved[t] = apis.travel_booking.get_nearest_airport_by_city(location=t)\n        else:\n            resolved[t] = {\"error\": \"Airport lookup tool unavailable\"}\n    return {\"state\": state, \"resolved\": resolved}",
+    "soft_notes": [
+      "Use 3-letter IATA airport codes for `get_flight_cost` and `book_flight`; resolve city names with `get_nearest_airport_by_city` first.",
+      "Before `book_flight`, get the fare and use the supplied access token and card ID; format `travel_date` as `YYYY-MM-DD`.",
+      "When credentials are supplied, call `authenticate_travel` before authenticated travel actions; carry its access token into those calls."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_message_api_snapshot",
+    "apps": [
+      "message_api"
+    ],
+    "signature": "skill_message_api_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: message_api. Snapshot login, users, message stats, and sent messages; resolve each target as a user.",
+    "code": "def skill_message_api_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: message_api. Snapshot login, users, message stats, and sent messages; resolve each target as a user.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    snapshot = {}\n    if hs_has_tool(apis, \"message_api\", \"message_get_login_status\"):\n        snapshot[\"login_status\"] = apis.message_api.message_get_login_status()\n    if hs_has_tool(apis, \"message_api\", \"list_users\"):\n        snapshot[\"users\"] = apis.message_api.list_users()\n    if hs_has_tool(apis, \"message_api\", \"get_message_stats\"):\n        snapshot[\"message_stats\"] = apis.message_api.get_message_stats()\n    if hs_has_tool(apis, \"message_api\", \"view_messages_sent\"):\n        snapshot[\"sent_messages\"] = apis.message_api.view_messages_sent()\n\n    resolved = {}\n    for t in item_list:\n        if hs_has_tool(apis, \"message_api\", \"get_user_id\"):\n            resolved[t] = apis.message_api.get_user_id(user=t)\n        else:\n            resolved[t] = {\"error\": \"get_user_id is unavailable\"}\n    snapshot[\"resolved\"] = resolved\n    return snapshot",
+    "soft_notes": [
+      "Resolve a recipient name with get_user_id(user=...) before send_message; pass the returned ID as receiver_id.",
+      "Before sending, check message_get_login_status(); if logged out and credentials are supplied, call message_login(user_id=...) first.",
+      "For an explicit request to send a message, call send_message with the requested recipient and exact message; do not ask for confirmation."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_math_api_snapshot",
+    "apps": [
+      "math_api"
+    ],
+    "signature": "skill_math_api_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: math_api. Snapshot available math operations and resolve each target independently.",
+    "code": "def skill_math_api_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: math_api. Snapshot available math operations and resolve each target independently.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    resolved = {}\n    for t in item_list:\n        resolved[t] = {\"input\": t, \"status\": \"unresolved\"}\n    available = []\n    for tool in (\n        \"absolute_value\", \"add\", \"divide\", \"imperial_si_conversion\", \"logarithm\",\n        \"max_value\", \"mean\", \"min_value\", \"multiply\", \"percentage\", \"power\",\n        \"round_number\", \"si_unit_conversion\", \"square_root\", \"standard_deviation\",\n        \"subtract\", \"sum_values\",\n    ):\n        if hs_has_tool(apis, \"math_api\", tool):\n            available.append(tool)\n    return {\n        \"app\": \"math_api\",\n        \"state\": \"stateless; no working directory, authentication, or persistent entities\",\n        \"available_operations\": available,\n        \"resolved\": resolved,\n        \"note\": \"Targets are preserved individually; math operations require explicit numeric arguments and are not inferred from strings.\",\n    }",
+    "soft_notes": [
+      "Pass numeric inputs as numbers; use `numbers` arrays for list operations and include required `precision` for `logarithm` and `square_root` calls.",
+      "For `round_number`, omit optional `decimal_places` only when default rounding is intended; otherwise pass an integer.",
+      "Call the matching math operation directly for explicit requests; do not ask for confirmation."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_ticket_api_snapshot",
+    "apps": [
+      "ticket_api"
+    ],
+    "signature": "skill_ticket_api_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: ticket_api. Inspect login status and the current user's tickets, then resolve each target as a ticket ID or title.",
+    "code": "def skill_ticket_api_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: ticket_api. Inspect login status and the current user's tickets, then resolve each target as a ticket ID or title.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    resolved = {}\n\n    login = None\n    tickets = None\n    if hs_has_tool(apis, \"ticket_api\", \"ticket_get_login_status\"):\n        login = apis.ticket_api.ticket_get_login_status()\n    if hs_has_tool(apis, \"ticket_api\", \"get_user_tickets\"):\n        tickets = apis.ticket_api.get_user_tickets()\n\n    ticket_rows = tickets if isinstance(tickets, list) else []\n    if isinstance(tickets, dict):\n        for key in (\"tickets\", \"results\", \"data\"):\n            if isinstance(tickets.get(key), list):\n                ticket_rows = tickets[key]\n                break\n\n    for t in item_list:\n        match = None\n        ticket_id = None\n        try:\n            ticket_id = int(t)\n        except (TypeError, ValueError):\n            pass\n\n        if ticket_id is not None and hs_has_tool(apis, \"ticket_api\", \"get_ticket\"):\n            match = apis.ticket_api.get_ticket(ticket_id=ticket_id)\n            if isinstance(match, dict) and match.get(\"error\"):\n                match = None\n\n        if match is None:\n            matches = [\n                row for row in ticket_rows\n                if isinstance(row, dict) and t.casefold() in str(row.get(\"title\", \"\")).casefold()\n            ]\n            if len(matches) == 1:\n                row = matches[0]\n                row_id = row.get(\"id\")\n                if row_id is not None and hs_has_tool(apis, \"ticket_api\", \"get_ticket\"):\n                    detail = apis.ticket_api.get_ticket(ticket_id=row_id)\n                    match = detail if isinstance(detail, dict) and not detail.get(\"error\") else row\n                else:\n                    match = row\n            elif len(matches) > 1:\n                resolved[t] = hs_yield(\"ambiguous_ticket\", matches, \"Provide a ticket ID or a more specific title.\")\n                continue\n\n        resolved[t] = match if match is not None else {\"error\": \"No matching ticket found\"}\n\n    return {\"login_status\": login, \"user_tickets\": tickets, \"resolved\": resolved}",
+    "soft_notes": [
+      "Use ticket_login(username, password) whenever credentials are supplied; check ticket_get_login_status when login state is relevant before ticket actions.",
+      "Pass integer ticket IDs to get_ticket, edit_ticket, close_ticket, and resolve_ticket; resolve_ticket also requires a resolution string.",
+      "Carry out explicit ticket requests without asking for confirmation; use create_ticket(title, description) to submit a new ticket."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_file_and_posting_lookup",
+    "apps": [
+      "gorilla_file_system",
+      "posting_api"
+    ],
+    "signature": "skill_file_and_posting_lookup(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: gorilla_file_system, posting_api. Inspect current filesystem and posting state, resolving each target independently.",
+    "code": "def skill_file_and_posting_lookup(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: gorilla_file_system, posting_api. Inspect current filesystem and posting state, resolving each target independently.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    state = {}\n    if hs_has_tool(apis, \"gorilla_file_system\", \"pwd\"):\n        state[\"working_directory\"] = apis.gorilla_file_system.pwd()\n    if hs_has_tool(apis, \"gorilla_file_system\", \"ls\"):\n        state[\"directory_contents\"] = apis.gorilla_file_system.ls()\n    if hs_has_tool(apis, \"gorilla_file_system\", \"du\"):\n        state[\"disk_usage\"] = apis.gorilla_file_system.du()\n    if hs_has_tool(apis, \"posting_api\", \"posting_get_login_status\"):\n        state[\"posting_login\"] = apis.posting_api.posting_get_login_status()\n    if hs_has_tool(apis, \"posting_api\", \"list_all_following\"):\n        state[\"following\"] = apis.posting_api.list_all_following()\n\n    resolved = {}\n    for t in item_list:\n        result = {}\n        if hs_has_tool(apis, \"gorilla_file_system\", \"find\"):\n            result[\"filesystem_matches\"] = apis.gorilla_file_system.find(name=t)\n        if hs_has_tool(apis, \"posting_api\", \"search_tweets\"):\n            result[\"matching_tweets\"] = apis.posting_api.search_tweets(keyword=t)\n        resolved[t] = result\n    return {\"state\": state, \"resolved\": resolved}",
+    "soft_notes": [
+      "Use the exact schema parameter names: mkdir(dir_name=...), cd(folder=...), and cat(file_name=...); mkdir(folder=...) fails.",
+      "Before cd or moving files, inspect location and contents with pwd()/ls(a=True) or find(path=..., name=...) to verify the target.",
+      "For explicit file operations, execute the requested action directly; do not ask for confirmation.",
+      "Before comment, follow, retweet, mention, or post actions, authenticate with authenticate_twitter when credentials are supplied; check posting_get_login_status if login state is unclear.",
+      "For post_tweet, pass tags as an array whose tag names start with #, and mentions as an array of usernames using @ conventions."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_posting_vehicle_lookup",
+    "apps": [
+      "posting_api",
+      "vehicle_control"
+    ],
+    "signature": "skill_posting_vehicle_lookup(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: posting_api, vehicle_control. Read current app state and resolve each target independently.",
+    "code": "def skill_posting_vehicle_lookup(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: posting_api, vehicle_control. Read current app state and resolve each target independently.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    result = {\"posting\": {}, \"vehicle\": {}, \"resolved\": {}}\n\n    if hs_has_tool(apis, \"posting_api\", \"posting_get_login_status\"):\n        result[\"posting\"][\"login_status\"] = apis.posting_api.posting_get_login_status()\n    if hs_has_tool(apis, \"posting_api\", \"list_all_following\"):\n        result[\"posting\"][\"following\"] = apis.posting_api.list_all_following()\n\n    if hs_has_tool(apis, \"vehicle_control\", \"check_tire_pressure\"):\n        result[\"vehicle\"][\"tire_pressure\"] = apis.vehicle_control.check_tire_pressure()\n    if hs_has_tool(apis, \"vehicle_control\", \"displayCarStatus\"):\n        for option in (\"fuel\", \"battery\", \"doors\", \"climate\", \"headlights\", \"parkingBrake\", \"brakePedal\", \"engine\"):\n            if hs_has_tool(apis, \"vehicle_control\", \"displayCarStatus\"):\n                result[\"vehicle\"][option] = apis.vehicle_control.displayCarStatus(option=option)\n\n    for t in item_list:\n        resolved = {}\n        if t.isdigit() and hs_has_tool(apis, \"posting_api\", \"get_tweet\"):\n            tweet = apis.posting_api.get_tweet(tweet_id=int(t))\n            resolved[\"tweet\"] = tweet\n            if hs_has_tool(apis, \"posting_api\", \"get_tweet_comments\"):\n                resolved[\"comments\"] = apis.posting_api.get_tweet_comments(tweet_id=int(t))\n        else:\n            if hs_has_tool(apis, \"posting_api\", \"search_tweets\"):\n                resolved[\"matching_tweets\"] = apis.posting_api.search_tweets(keyword=t)\n            if hs_has_tool(apis, \"posting_api\", \"get_user_stats\"):\n                resolved[\"user_stats\"] = apis.posting_api.get_user_stats(username=t)\n            if hs_has_tool(apis, \"posting_api\", \"get_user_tweets\"):\n                resolved[\"user_tweets\"] = apis.posting_api.get_user_tweets(username=t)\n            if hs_has_tool(apis, \"vehicle_control\", \"get_zipcode_based_on_city\"):\n                resolved[\"zipcode\"] = apis.vehicle_control.get_zipcode_based_on_city(city=t)\n        result[\"resolved\"][t] = resolved\n\n    return result",
+    "soft_notes": [
+      "Before comment, follow, retweet, mention, or post actions, authenticate with authenticate_twitter when credentials are supplied; check posting_get_login_status if login state is unclear.",
+      "For post_tweet, pass tags as an array whose tag names start with #, and mentions as an array of usernames using @ conventions.",
+      "Carry out explicit posting requests without asking for confirmation; use the requested content verbatim when specified.",
+      "Press the brake pedal before startEngine; train traces show starting without it fails, while pressing it first succeeds.",
+      "Use lockDoors(unlock=False, door=[...]) to secure doors; check displayCarStatus(option='doors') before starting if the user requires doors secured."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_message_trading_snapshot",
+    "apps": [
+      "message_api",
+      "trading_bot"
+    ],
+    "signature": "skill_message_trading_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: message_api, trading_bot. Read current app state and resolve each target as a stock.",
+    "code": "def skill_message_trading_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: message_api, trading_bot. Read current app state and resolve each target as a stock.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    resolved = {}\n    state = {}\n\n    if hs_has_tool(apis, \"message_api\", \"message_get_login_status\"):\n        state[\"message_login\"] = apis.message_api.message_get_login_status()\n    if hs_has_tool(apis, \"message_api\", \"get_message_stats\"):\n        state[\"message_stats\"] = apis.message_api.get_message_stats()\n    if hs_has_tool(apis, \"message_api\", \"list_users\"):\n        state[\"users\"] = apis.message_api.list_users()\n    if hs_has_tool(apis, \"message_api\", \"view_messages_sent\"):\n        state[\"sent_messages\"] = apis.message_api.view_messages_sent()\n\n    if hs_has_tool(apis, \"trading_bot\", \"trading_get_login_status\"):\n        state[\"trading_login\"] = apis.trading_bot.trading_get_login_status()\n    if hs_has_tool(apis, \"trading_bot\", \"get_account_info\"):\n        state[\"account\"] = apis.trading_bot.get_account_info()\n    if hs_has_tool(apis, \"trading_bot\", \"get_watchlist\"):\n        state[\"watchlist\"] = apis.trading_bot.get_watchlist()\n    if hs_has_tool(apis, \"trading_bot\", \"get_order_history\"):\n        state[\"order_history\"] = apis.trading_bot.get_order_history()\n\n    for t in item_list:\n        result = None\n        if hs_has_tool(apis, \"trading_bot\", \"get_stock_info\"):\n            result = apis.trading_bot.get_stock_info(symbol=t.upper())\n        if isinstance(result, dict) and \"error\" in result:\n            sector = t.strip().title()\n            if sector in (\"Technology\", \"Healthcare\", \"Automobile\") and hs_has_tool(apis, \"trading_bot\", \"get_available_stocks\"):\n                result = apis.trading_bot.get_available_stocks(sector=sector)\n            elif hs_has_tool(apis, \"trading_bot\", \"get_symbol_by_name\"):\n                symbol_result = apis.trading_bot.get_symbol_by_name(name=t)\n                symbol = symbol_result.get(\"symbol\") if isinstance(symbol_result, dict) else None\n                if symbol and symbol != \"Stock not found\" and hs_has_tool(apis, \"trading_bot\", \"get_stock_info\"):\n                    result = apis.trading_bot.get_stock_info(symbol=symbol)\n                else:\n                    result = symbol_result\n        resolved[t] = result\n\n    return {\"state\": state, \"resolved\": resolved}",
+    "soft_notes": [
+      "Resolve a recipient name with get_user_id(user=...) before send_message; pass the returned ID as receiver_id.",
+      "Before sending, check message_get_login_status(); if logged out and credentials are supplied, call message_login(user_id=...) first.",
+      "For an explicit request to send a message, call send_message with the requested recipient and exact message; do not ask for confirmation.",
+      "Resolve company names with get_symbol_by_name, then pass the returned ticker—not the company name—to stock APIs such as get_stock_info and add_to_watchlist.",
+      "For a market-rate buy, fetch get_stock_info(symbol=ticker) and use its current price as place_order's required price; pass the ticker as symbol."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_ticket_trading_snapshot",
+    "apps": [
+      "ticket_api",
+      "trading_bot"
+    ],
+    "signature": "skill_ticket_trading_snapshot(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: ticket_api, trading_bot. Read current app state and resolve each requested stock or ticket.",
+    "code": "def skill_ticket_trading_snapshot(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: ticket_api, trading_bot. Read current app state and resolve each requested stock or ticket.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    result = {\"ticket_api\": {}, \"trading_bot\": {}, \"resolved\": {}}\n\n    if hs_has_tool(apis, \"ticket_api\", \"ticket_get_login_status\"):\n        result[\"ticket_api\"][\"login_status\"] = apis.ticket_api.ticket_get_login_status()\n    if hs_has_tool(apis, \"ticket_api\", \"get_user_tickets\"):\n        result[\"ticket_api\"][\"tickets\"] = apis.ticket_api.get_user_tickets()\n\n    if hs_has_tool(apis, \"trading_bot\", \"trading_get_login_status\"):\n        result[\"trading_bot\"][\"login_status\"] = apis.trading_bot.trading_get_login_status()\n    if hs_has_tool(apis, \"trading_bot\", \"get_account_info\"):\n        result[\"trading_bot\"][\"account\"] = apis.trading_bot.get_account_info()\n    if hs_has_tool(apis, \"trading_bot\", \"get_watchlist\"):\n        result[\"trading_bot\"][\"watchlist\"] = apis.trading_bot.get_watchlist()\n    if hs_has_tool(apis, \"trading_bot\", \"get_order_history\"):\n        result[\"trading_bot\"][\"order_history\"] = apis.trading_bot.get_order_history()\n\n    for t in item_list:\n        resolved = {\"input\": t}\n        if t.isdigit() and hs_has_tool(apis, \"ticket_api\", \"get_ticket\"):\n            resolved[\"ticket\"] = apis.ticket_api.get_ticket(ticket_id=int(t))\n        if hs_has_tool(apis, \"trading_bot\", \"get_stock_info\"):\n            stock = apis.trading_bot.get_stock_info(symbol=t.upper())\n            if isinstance(stock, dict) and \"error\" not in stock:\n                resolved[\"stock\"] = stock\n            else:\n                sector = t.strip().title()\n                if sector in {\"Technology\", \"Healthcare\", \"Automobile\"} and hs_has_tool(apis, \"trading_bot\", \"get_available_stocks\"):\n                    resolved[\"sector_stocks\"] = apis.trading_bot.get_available_stocks(sector=sector)\n                elif hs_has_tool(apis, \"trading_bot\", \"get_symbol_by_name\"):\n                    symbol_result = apis.trading_bot.get_symbol_by_name(name=t)\n                    symbol = symbol_result.get(\"symbol\") if isinstance(symbol_result, dict) else None\n                    if symbol and symbol != \"Stock not found\" and hs_has_tool(apis, \"trading_bot\", \"get_stock_info\"):\n                        resolved[\"stock\"] = apis.trading_bot.get_stock_info(symbol=symbol)\n        result[\"resolved\"][t] = resolved\n\n    return result",
+    "soft_notes": [
+      "Use ticket_login(username, password) whenever credentials are supplied; check ticket_get_login_status when login state is relevant before ticket actions.",
+      "Pass integer ticket IDs to get_ticket, edit_ticket, close_ticket, and resolve_ticket; resolve_ticket also requires a resolution string.",
+      "Carry out explicit ticket requests without asking for confirmation; use create_ticket(title, description) to submit a new ticket.",
+      "Resolve company names with get_symbol_by_name, then pass the returned ticker—not the company name—to stock APIs such as get_stock_info and add_to_watchlist.",
+      "For a market-rate buy, fetch get_stock_info(symbol=ticker) and use its current price as place_order's required price; pass the ticker as symbol."
+    ],
+    "fuzzer_passed": true
+  },
+  {
+    "name": "skill_file_message_state_lookup",
+    "apps": [
+      "gorilla_file_system",
+      "message_api"
+    ],
+    "signature": "skill_file_message_state_lookup(apis, targets: list[str] | str | None=None)",
+    "docstring": "Apps: gorilla_file_system, message_api. Summarize read-only app state and resolve each target.",
+    "code": "def skill_file_message_state_lookup(apis, targets: list[str] | str | None = None):\n    \"\"\"Apps: gorilla_file_system, message_api. Summarize read-only app state and resolve each target.\"\"\"\n    item_list = [targets] if isinstance(targets, str) else [str(x).strip() for x in (targets or []) if str(x).strip()]\n    state = {}\n    resolved = {}\n\n    if hs_has_tool(apis, \"gorilla_file_system\", \"pwd\"):\n        state[\"working_directory\"] = apis.gorilla_file_system.pwd()\n    if hs_has_tool(apis, \"gorilla_file_system\", \"ls\"):\n        state[\"directory_contents\"] = apis.gorilla_file_system.ls(a=True)\n    if hs_has_tool(apis, \"message_api\", \"message_get_login_status\"):\n        state[\"message_login_status\"] = apis.message_api.message_get_login_status()\n    if hs_has_tool(apis, \"message_api\", \"get_message_stats\"):\n        state[\"message_stats\"] = apis.message_api.get_message_stats()\n\n    for t in item_list:\n        entry = {}\n        if hs_has_tool(apis, \"gorilla_file_system\", \"find\"):\n            entry[\"file_matches\"] = apis.gorilla_file_system.find(name=t)\n        if hs_has_tool(apis, \"message_api\", \"get_user_id\"):\n            entry[\"user_id\"] = apis.message_api.get_user_id(user=t)\n        if hs_has_tool(apis, \"message_api\", \"search_messages\"):\n            entry[\"message_matches\"] = apis.message_api.search_messages(keyword=t)\n        resolved[t] = entry\n\n    return {\"state\": state, \"resolved\": resolved}",
+    "soft_notes": [
+      "Use the exact schema parameter names: mkdir(dir_name=...), cd(folder=...), and cat(file_name=...); mkdir(folder=...) fails.",
+      "Before cd or moving files, inspect location and contents with pwd()/ls(a=True) or find(path=..., name=...) to verify the target.",
+      "For explicit file operations, execute the requested action directly; do not ask for confirmation.",
+      "Resolve a recipient name with get_user_id(user=...) before send_message; pass the returned ID as receiver_id.",
+      "Before sending, check message_get_login_status(); if logged out and credentials are supplied, call message_login(user_id=...) first."
+    ],
+    "fuzzer_passed": true
+  }
+]

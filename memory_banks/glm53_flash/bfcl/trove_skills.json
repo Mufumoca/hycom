@@ -1,0 +1,125 @@
+[
+  {
+    "name": "skill_trading_track_and_notify",
+    "apps": [
+      "message_api",
+      "trading_bot"
+    ],
+    "signature": "skill_trading_track_and_notify(apis, stock_name, receiver_id, message)",
+    "docstring": "Apps: trading_bot, message_api\nResolve a stock by company name to its symbol, fetch its current price,\nadd it to the watchlist, then send a notification message to `receiver_id`\n(logging in to message_api first if needed).\n\nReturns a dict with keys: 'symbol', 'price', 'watchlist', 'send_result'.",
+    "code": "def skill_trading_track_and_notify(apis, stock_name, receiver_id, message):\n    \"\"\"\n    Apps: trading_bot, message_api\n    Resolve a stock by company name to its symbol, fetch its current price,\n    add it to the watchlist, then send a notification message to `receiver_id`\n    (logging in to message_api first if needed).\n\n    Returns a dict with keys: 'symbol', 'price', 'watchlist', 'send_result'.\n    \"\"\"\n    symbol = apis.trading_bot.get_symbol_by_name(name=stock_name)\n    if isinstance(symbol, dict):\n        symbol = symbol.get('symbol', stock_name)\n    info = apis.trading_bot.get_stock_info(symbol=symbol)\n    price = info['price']\n    apis.trading_bot.add_to_watchlist(stock=symbol)\n    watchlist = apis.trading_bot.get_watchlist()\n    if not apis.message_api.message_get_login_status():\n        return {'symbol': symbol, 'price': price, 'watchlist': watchlist,\n                'send_result': None}\n    send_result = apis.message_api.send_message(receiver_id=receiver_id,\n                                                message=message)\n    return {'symbol': symbol, 'price': price, 'watchlist': watchlist,\n            'send_result': send_result}",
+    "utility_score": 20.0
+  },
+  {
+    "name": "skill_tire_pressure_report",
+    "apps": [
+      "posting_api",
+      "vehicle_control"
+    ],
+    "signature": "skill_tire_pressure_report(apis, tweet=False, retweet=False, comment_content=None)",
+    "docstring": "Apps: vehicle_control, posting_api\nRead tire pressures via vehicle_control.check_tire_pressure() and format\nthem as 'Front Left Tire: X PSI, Front Right Tire: X PSI, Rear Left Tire: X PSI,\nRear Right Tire: X PSI'.\nIf tweet is True, posts the message to posting_api (requires being logged in).\nIf retweet is True, retweets the posted tweet. If comment_content is given,\ncomments on the posted tweet.\nReturns dict with 'message', 'post' (tweet response), 'retweet', 'comment'.",
+    "code": "def skill_tire_pressure_report(apis, tweet=False, retweet=False, comment_content=None):\n    \"\"\"\n    Apps: vehicle_control, posting_api\n    Read tire pressures via vehicle_control.check_tire_pressure() and format\n    them as 'Front Left Tire: X PSI, Front Right Tire: X PSI, Rear Left Tire: X PSI,\n    Rear Right Tire: X PSI'.\n    If tweet is True, posts the message to posting_api (requires being logged in).\n    If retweet is True, retweets the posted tweet. If comment_content is given,\n    comments on the posted tweet.\n    Returns dict with 'message', 'post' (tweet response), 'retweet', 'comment'.\n    \"\"\"\n    p = apis.vehicle_control.check_tire_pressure()\n    msg = (\"Front Left Tire: {} PSI, Front Right Tire: {} PSI, \"\n           \"Rear Left Tire: {} PSI, Rear Right Tire: {} PSI\").format(\n        p['frontLeftTirePressure'], p['frontRightTirePressure'],\n        p['rearLeftTirePressure'], p['rearRightTirePressure'])\n    out = {'message': msg, 'post': None, 'retweet': None, 'comment': None}\n    if tweet:\n        out['post'] = apis.posting_api.post_tweet(content=msg)\n        tweet_id = out['post'].get('tweet_id') if isinstance(out['post'], dict) else None\n        if tweet_id is not None:\n            if retweet:\n                out['retweet'] = apis.posting_api.retweet(tweet_id=tweet_id)\n            if comment_content:\n                out['comment'] = apis.posting_api.comment(\n                    tweet_id=tweet_id, comment_content=comment_content)\n    return out",
+    "utility_score": 17.6
+  },
+  {
+    "name": "skill_stock_metrics_average",
+    "apps": [
+      "math_api",
+      "trading_bot"
+    ],
+    "signature": "skill_stock_metrics_average(apis, symbol)",
+    "docstring": "Apps: trading_bot, math_api\nFetch current stock info for a symbol and compute the average of its\nprice, volume, MA(5), and MA(20) using the math API.\nParameters:\n    apis: API hub containing trading_bot and math_api.\n    symbol (str): Stock ticker symbol, e.g. 'AAPL'.\nReturns:\n    float: Average of [price, volume, MA(5), MA(20)].",
+    "code": "def skill_stock_metrics_average(apis, symbol):\n    \"\"\"\n    Apps: trading_bot, math_api\n    Fetch current stock info for a symbol and compute the average of its\n    price, volume, MA(5), and MA(20) using the math API.\n    Parameters:\n        apis: API hub containing trading_bot and math_api.\n        symbol (str): Stock ticker symbol, e.g. 'AAPL'.\n    Returns:\n        float: Average of [price, volume, MA(5), MA(20)].\n    \"\"\"\n    info = apis.trading_bot.get_stock_info(symbol=symbol)\n    if isinstance(info, dict) and \"error\" in info:\n        raise ValueError(f\"Stock info lookup failed for '{symbol}': {info['error']}\")\n    values = [info[\"price\"], info[\"volume\"], info[\"MA(5)\"], info[\"MA(20)\"]]\n    return apis.math_api.mean(numbers=values)",
+    "utility_score": 15.8
+  },
+  {
+    "name": "skill_post_tweet_engage",
+    "apps": [
+      "posting_api"
+    ],
+    "signature": "skill_post_tweet_engage(apis, content, tags=None, retweet=False, comment_content=None)",
+    "docstring": "Apps: posting_api\nPost a tweet with optional hashtags, then optionally retweet it and/or\nadd a comment. Assumes the user is already logged in to posting_api.\nReturns dict with 'post', 'retweet', 'comment' responses.",
+    "code": "def skill_post_tweet_engage(apis, content, tags=None, retweet=False, comment_content=None):\n    \"\"\"\n    Apps: posting_api\n    Post a tweet with optional hashtags, then optionally retweet it and/or\n    add a comment. Assumes the user is already logged in to posting_api.\n    Returns dict with 'post', 'retweet', 'comment' responses.\n    \"\"\"\n    out = {'post': None, 'retweet': None, 'comment': None}\n    out['post'] = apis.posting_api.post_tweet(content=content, tags=tags or [])\n    tweet_id = out['post'].get('tweet_id') if isinstance(out['post'], dict) else None\n    if tweet_id is not None:\n        if retweet:\n            out['retweet'] = apis.posting_api.retweet(tweet_id=tweet_id)\n        if comment_content:\n            out['comment'] = apis.posting_api.comment(\n                tweet_id=tweet_id, comment_content=comment_content)\n    return out",
+    "utility_score": 15.2
+  },
+  {
+    "name": "skill_trading_account_summary",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_account_summary(apis)",
+    "docstring": "Apps: trading_bot\nGather a financial overview: current account info (balance, binding card),\ntransaction history, and current watchlist.\n\nReturns a dict with keys: 'account', 'transactions', 'watchlist'.",
+    "code": "def skill_trading_account_summary(apis):\n    \"\"\"\n    Apps: trading_bot\n    Gather a financial overview: current account info (balance, binding card),\n    transaction history, and current watchlist.\n\n    Returns a dict with keys: 'account', 'transactions', 'watchlist'.\n    \"\"\"\n    return {\n        'account': apis.trading_bot.get_account_info(),\n        'transactions': apis.trading_bot.get_transaction_history(),\n        'watchlist': apis.trading_bot.get_watchlist(),\n    }",
+    "utility_score": 15.2
+  },
+  {
+    "name": "skill_trading_buy_stock",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_buy_stock(apis, symbol, amount)",
+    "docstring": "Apps: trading_bot\nLook up the current market price for `symbol`, verify the account has\nsufficient balance, then place a buy order for as many whole shares as\n`amount` (budget in dollars) allows at the current price.\n\nReturns a dict with keys: 'price', 'shares', 'order' (order response or\nNone if the order failed / insufficient funds).",
+    "code": "def skill_trading_buy_stock(apis, symbol, amount):\n    \"\"\"\n    Apps: trading_bot\n    Look up the current market price for `symbol`, verify the account has\n    sufficient balance, then place a buy order for as many whole shares as\n    `amount` (budget in dollars) allows at the current price.\n\n    Returns a dict with keys: 'price', 'shares', 'order' (order response or\n    None if the order failed / insufficient funds).\n    \"\"\"\n    info = apis.trading_bot.get_stock_info(symbol=symbol)\n    price = info['price']\n    account = apis.trading_bot.get_account_info()\n    balance = account['balance']\n    shares = int(min(amount, balance) // price)\n    if shares <= 0:\n        return {'price': price, 'shares': 0, 'order': None}\n    order = apis.trading_bot.place_order(order_type='buy', symbol=symbol,\n                                         price=price, amount=shares * price)\n    return {'price': price, 'shares': shares, 'order': order}",
+    "utility_score": 15.2
+  },
+  {
+    "name": "skill_trading_cancel_recent_order",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_cancel_recent_order(apis, order_id=None)",
+    "docstring": "Apps: trading_bot\nCancel a trading order and confirm the cancellation.\n\nIf `order_id` is None, the most recent order from get_order_history()\nis used. Returns the order details after cancellation (or the cancel\nresponse if details are unavailable).",
+    "code": "def skill_trading_cancel_recent_order(apis, order_id=None):\n    \"\"\"\n    Apps: trading_bot\n    Cancel a trading order and confirm the cancellation.\n\n    If `order_id` is None, the most recent order from get_order_history()\n    is used. Returns the order details after cancellation (or the cancel\n    response if details are unavailable).\n    \"\"\"\n    if order_id is None:\n        history = apis.trading_bot.get_order_history()\n        if not history:\n            return None\n        order_id = history[-1]['order_id']\n    cancel_resp = apis.trading_bot.cancel_order(order_id=order_id)\n    try:\n        details = apis.trading_bot.get_order_details(order_id=order_id)\n    except Exception:\n        details = cancel_resp\n    return details",
+    "utility_score": 15.2
+  },
+  {
+    "name": "skill_trading_research_and_buy",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_research_and_buy(apis, company_name, amount)",
+    "docstring": "Apps: trading_bot\nLook up a company's stock symbol, fetch its current market info, and\nplace a market-rate buy order for the given number of shares.\n\nArgs:\n    apis: tool API registry.\n    company_name (str): e.g. 'Zeta Corp'.\n    amount (int): number of shares to buy.\n\nReturns:\n    dict with keys 'symbol', 'stock_info', 'order' (order details from\n    place_order), or {'error': ...} if lookup or ordering fails.",
+    "code": "def skill_trading_research_and_buy(apis, company_name, amount):\n    \"\"\"\n    Apps: trading_bot\n    Look up a company's stock symbol, fetch its current market info, and\n    place a market-rate buy order for the given number of shares.\n\n    Args:\n        apis: tool API registry.\n        company_name (str): e.g. 'Zeta Corp'.\n        amount (int): number of shares to buy.\n\n    Returns:\n        dict with keys 'symbol', 'stock_info', 'order' (order details from\n        place_order), or {'error': ...} if lookup or ordering fails.\n    \"\"\"\n    symbol = apis.trading_bot.get_symbol_by_name(name=company_name)\n    if not symbol:\n        return {\"error\": f\"No symbol found for {company_name}\"}\n    stock_info = apis.trading_bot.get_stock_info(symbol=symbol)\n    price = stock_info.get(\"price\") if isinstance(stock_info, dict) else None\n    if price is None:\n        return {\"error\": \"Could not determine current price\", \"symbol\": symbol}\n    order = apis.trading_bot.place_order(order_type=\"Buy\", symbol=symbol,\n                                          price=price, amount=amount)\n    return {\"symbol\": symbol, \"stock_info\": stock_info, \"order\": order}",
+    "utility_score": 15.2
+  },
+  {
+    "name": "skill_stock_lookup_by_name",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_stock_lookup_by_name(apis, company_name)",
+    "docstring": "Apps: trading_bot\nResolve a company name to its stock symbol and fetch current stock info.\nParameters:\n    apis: API hub containing trading_bot.\n    company_name (str): Full company name, e.g. 'Omega Industries'.\nReturns:\n    dict: Stock info (price, volume, MA(5), MA(20), etc.) for the resolved symbol.\nRaises:\n    ValueError: If the company name cannot be resolved or info lookup fails.",
+    "code": "def skill_stock_lookup_by_name(apis, company_name):\n    \"\"\"\n    Apps: trading_bot\n    Resolve a company name to its stock symbol and fetch current stock info.\n    Parameters:\n        apis: API hub containing trading_bot.\n        company_name (str): Full company name, e.g. 'Omega Industries'.\n    Returns:\n        dict: Stock info (price, volume, MA(5), MA(20), etc.) for the resolved symbol.\n    Raises:\n        ValueError: If the company name cannot be resolved or info lookup fails.\n    \"\"\"\n    res = apis.trading_bot.get_symbol_by_name(name=company_name)\n    symbol = None\n    if isinstance(res, dict):\n        symbol = res.get(\"symbol\")\n    elif isinstance(res, str):\n        symbol = res.strip()\n    if not symbol:\n        raise ValueError(f\"Could not resolve symbol for company '{company_name}': {res}\")\n    info = apis.trading_bot.get_stock_info(symbol=symbol)\n    if isinstance(info, dict) and \"error\" in info:\n        raise ValueError(f\"Stock info lookup failed for '{symbol}': {info['error']}\")\n    info[\"symbol\"] = symbol\n    return info",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_trading_account_overview",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_account_overview(apis)",
+    "docstring": "Apps: trading_bot\nSummarize the trading account: login status, balance, and linked card info.\n\nArgs:\n    apis: tool API registry.\n\nReturns:\n    dict with keys 'login_status' and 'account_info'.",
+    "code": "def skill_trading_account_overview(apis):\n    \"\"\"\n    Apps: trading_bot\n    Summarize the trading account: login status, balance, and linked card info.\n\n    Args:\n        apis: tool API registry.\n\n    Returns:\n        dict with keys 'login_status' and 'account_info'.\n    \"\"\"\n    login_status = apis.trading_bot.trading_get_login_status()\n    account_info = apis.trading_bot.get_account_info()\n    return {\"login_status\": login_status, \"account_info\": account_info}",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_trading_order_lifecycle",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_order_lifecycle(apis, order_id)",
+    "docstring": "Apps: trading_bot\nRetrieve full details of an order and then cancel it, returning both the\npre-cancel details and the cancellation result.\n\nArgs:\n    apis: tool API registry.\n    order_id (int): ID of the order to inspect and cancel.\n\nReturns:\n    dict with keys 'details' (get_order_details result) and\n    'cancelled' (cancel_order result).",
+    "code": "def skill_trading_order_lifecycle(apis, order_id):\n    \"\"\"\n    Apps: trading_bot\n    Retrieve full details of an order and then cancel it, returning both the\n    pre-cancel details and the cancellation result.\n\n    Args:\n        apis: tool API registry.\n        order_id (int): ID of the order to inspect and cancel.\n\n    Returns:\n        dict with keys 'details' (get_order_details result) and\n        'cancelled' (cancel_order result).\n    \"\"\"\n    details = apis.trading_bot.get_order_details(order_id=order_id)\n    cancelled = apis.trading_bot.cancel_order(order_id=order_id)\n    return {\"details\": details, \"cancelled\": cancelled}",
+    "utility_score": 14.8
+  },
+  {
+    "name": "skill_trading_watchlist_snapshot",
+    "apps": [
+      "trading_bot"
+    ],
+    "signature": "skill_trading_watchlist_snapshot(apis)",
+    "docstring": "Apps: trading_bot\nFetch the user's watchlist and current market info for each symbol in it.\n\nArgs:\n    apis: tool API registry.\n\nReturns:\n    dict mapping each watchlist symbol to its stock info dict\n    (or an error string if info is unavailable).",
+    "code": "def skill_trading_watchlist_snapshot(apis):\n    \"\"\"\n    Apps: trading_bot\n    Fetch the user's watchlist and current market info for each symbol in it.\n\n    Args:\n        apis: tool API registry.\n\n    Returns:\n        dict mapping each watchlist symbol to its stock info dict\n        (or an error string if info is unavailable).\n    \"\"\"\n    watchlist = apis.trading_bot.get_watchlist()\n    snapshot = {}\n    for symbol in watchlist:\n        try:\n            snapshot[symbol] = apis.trading_bot.get_stock_info(symbol=symbol)\n        except Exception as e:\n            snapshot[symbol] = f\"error: {e}\"\n    return snapshot",
+    "utility_score": 14.8
+  }
+]

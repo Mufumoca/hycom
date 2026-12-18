@@ -1,0 +1,184 @@
+[
+  {
+    "app": "gorilla_file_system",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use `pwd()` to confirm the current working directory and `ls()` to inspect its visible contents; `ls()` does not list hidden files by default in the verified trace.",
+      "Use `find(name='...')` to locate a named file or directory. Use `find(path='.', name='goal')` to search from the current directory for names containing the target term.",
+      "Change directories with `cd(folder='...')`; verify the resulting location with `pwd()` before creating or searching within it.",
+      "Create a directory with `mkdir(dir_name='...')`. The required keyword is `dir_name`, not `folder`; verify creation with `ls()`.",
+      "Read a file with `cat(file_name='...')`. Search file contents with `grep(file_name='...', pattern='...')`; the pattern can be a literal term or text such as `def ` to find function declarations.",
+      "Compare two files with `diff(file_name1='...', file_name2='...')`. Locate files first when their paths or presence are uncertain."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Calling `mkdir(folder='academic_hub')` fails because `mkdir` requires `dir_name` -> Fix: Call `mkdir(dir_name='academic_hub')`, then use `ls()` to verify.",
+      "Pitfall: Searching from an unintended directory can miss files or search the wrong scope -> Fix: Check `pwd()` and, when needed, `cd(folder='...')` before using `find`, `grep`, `cat`, or `diff`.",
+      "Pitfall: Assuming a file exists or is in the current directory without checking -> Fix: Use `find(name='filename')` to locate it before operating on it."
+    ],
+    "verified_invariants": [
+      "The verified `mkdir` parameter name is `dir_name`; `folder` is used by `cd`, not `mkdir`.",
+      "`find` accepts `name` and can be scoped with `path`, as in `find(path='.', name='goal')`.",
+      "`grep` takes `file_name` and `pattern`; `diff` takes `file_name1` and `file_name2`; `cat` takes `file_name`.",
+      "The successful directory-creation trace confirms that `cd(folder='academic_venture')` changes the working directory and that `pwd()` can verify the new location."
+    ]
+  },
+  {
+    "app": "math_api",
+    "num_succ_traces": 3,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Inspect the API documentation for the specific math function before calling it (for example, `apis.api_docs.show_api_doc(app_name=\"math_api\", api_name=\"mean\")`).",
+      "Call `mean` with a `numbers` list, e.g. `apis.math_api.mean(numbers=[227.16, 2.552, 227.11, 227.09])`.",
+      "For calculations based on another API’s output, retrieve the source values first, then pass the requested values to the math function in the next turn."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: The traces show no failed math_api calls, so no math-specific failure convention is verified -> Fix: Follow the documented function signature and use the observed `numbers=[...]` argument for `mean`.",
+      "Pitfall: A requested average can be computed from the wrong or incomplete source values if the upstream data is not retrieved first -> Fix: Fetch the relevant stock details, identify price, volume, MA5, and MA20, then pass those four values to `mean`.",
+      "Pitfall: `complete_turn` is not an active app API in the traces and attempts to call it through `apis` raise an error -> Fix: Do not call it as `apis.complete_turn`; report the result through the supported interaction mechanism."
+    ],
+    "verified_invariants": [
+      "The verified `math_api.mean` call accepts its input as a list under the required `numbers` parameter.",
+      "In the successful AAPL trace, the mean input was the four retrieved values: price 227.16, volume 2.552, MA5 227.11, and MA20 227.09.",
+      "The provided traces contain no verified math_api failure; the observed `complete_turn` errors are not math_api errors."
+    ]
+  },
+  {
+    "app": "message_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 3,
+    "api_patterns": [
+      "Check message_get_login_status() before sending; if the user is logged out, call message_login(user_id='USR...') first.",
+      "Send with send_message(receiver_id='USR...', message='...'); receiver_id is the recipient's user ID and message is the body.",
+      "Resolve a recipient's ID with get_user_id(user='Name') when the user gives a name; use the returned ID as receiver_id.",
+      "Use view_messages_sent() to verify or display sent messages."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Sending before checking authentication can fail when the user is logged out -> Fix: Call message_get_login_status() and, if needed, message_login(user_id=...).",
+      "Pitfall: A recipient name is not interchangeable with a recipient ID -> Fix: Resolve names using get_user_id(user=...) and pass the resulting ID to send_message; if an ID is already supplied, use it directly.",
+      "Pitfall: Assuming a message was sent without checking -> Fix: Call view_messages_sent() to confirm the sent-message record."
+    ],
+    "verified_invariants": [
+      "send_message takes receiver_id and message arguments.",
+      "The successful traces check login status before sending; one logs in with message_login(user_id='USR001') before sending.",
+      "A successful send can be verified with view_messages_sent()."
+    ]
+  },
+  {
+    "app": "posting_api",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Check authentication state with posting_get_login_status() before posting or commenting; authenticate with authenticate_twitter(username=..., password=...) when needed.",
+      "Post text with post_tweet(content=..., tags=[...], mentions=[...]); tags and mentions are separate list arguments, and the returned tweet ID can be used for follow-up actions.",
+      "Use comment(tweet_id=..., comment_content=...) to add a comment to a tweet.",
+      "Use get_tweet(tweet_id=...) to inspect a tweet before performing a follow-up action; get_user_tweets(username=...) is also used to inspect a user's tweets."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: Posting or commenting without checking whether the account is logged in can leave a prerequisite unmet -> Fix: Call posting_get_login_status() first and authenticate_twitter(username=..., password=...) if required.",
+      "Pitfall: A follow-up comment needs the target tweet's ID, not just its text -> Fix: Obtain or retain the tweet ID (for example, from the post result or get_tweet) and pass it as tweet_id to comment()."
+    ],
+    "verified_invariants": [
+      "The demonstrated post_tweet call accepts content, tags, and mentions as arguments; tags and mentions are lists when supplied.",
+      "The demonstrated comment call uses the argument names tweet_id and comment_content.",
+      "In the successful comment trace, login status was checked before comment(), and the comment targeted tweet_id=1.",
+      "The successful posting traces checked login status before posting; one trace authenticated before calling post_tweet()."
+    ]
+  },
+  {
+    "app": "ticket_api",
+    "num_succ_traces": 2,
+    "num_fail_traces": 3,
+    "api_patterns": [
+      "Call ticket_api.ticket_get_login_status() before ticket operations that require authentication; successful traces show close_ticket used directly, so authentication requirements may vary by endpoint.",
+      "Use get_user_tickets() to find the user's tickets, then get_ticket(ticket_id=...) to inspect a specific ticket.",
+      "Use close_ticket(ticket_id=...) to close a known ticket.",
+      "Use resolve_ticket(ticket_id=..., resolution=...) to submit a resolution; pass the user's requested resolution text exactly."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: A ticket lookup can return a ticket ID, but that does not establish that the ticket is the intended instance for a later action -> Fix: Verify the ticket's details and match it to the user's described issue before resolving or closing it.",
+      "Pitfall: The failed trace ended with an instance_state_mismatch after resolving ticket 1, despite retrieving it -> Fix: Confirm the ticket's current state and that it is eligible for resolution before calling resolve_ticket; the trace does not establish the precise cause of the mismatch."
+    ],
+    "verified_invariants": [
+      "The traces show ticket IDs are passed as the ticket_id argument to get_ticket, close_ticket, and resolve_ticket.",
+      "The successful trace closed ticket_id=3 with close_ticket(ticket_id=3).",
+      "The failed trace checked ticket login status and retrieved the user's tickets before inspecting ticket_id=1.",
+      "The failed trace's requested resolution text was passed verbatim to resolve_ticket."
+    ]
+  },
+  {
+    "app": "trading_bot",
+    "num_succ_traces": 4,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use get_watchlist() to list monitored stocks; add a stock with add_to_watchlist(stock='<symbol>').",
+      "Resolve company names with get_symbol_by_name(name='<company name>') before requesting get_stock_info(symbol='<symbol>').",
+      "Use get_available_stocks(sector='<sector>') to list stocks in a sector.",
+      "Before placing an order, check trading_get_login_status(); place_order uses order_type='Buy' or 'Sell', symbol, price, and amount. The successful trace fetched the stock price first and used it as the market-rate price.",
+      "Use get_order_details(order_id=<id>) to inspect an order, cancel_order(order_id=<id>) to cancel it, and get_account_info() for account information."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: A company name is not necessarily a valid stock symbol -> Fix: Call get_symbol_by_name(name=...) first, check that a symbol was found, then pass that symbol to get_stock_info(symbol=...).",
+      "Pitfall: Calling complete_turn as though it were an API on the trading_bot app raises an inactive-app error -> Fix: Do not call it through apis.complete_turn; report the result through the supported turn-completion mechanism, if available.",
+      "Pitfall: Placing a buy order without checking authentication or the current stock price risks an invalid or unsupported order -> Fix: Check trading_get_login_status() and retrieve stock information before calling place_order with the required order_type, symbol, price, and amount."
+    ],
+    "verified_invariants": [
+      "Stock lookup by company name and stock-detail lookup are separate calls; get_stock_info takes a symbol.",
+      "Order inspection and cancellation use the order_id returned or otherwise specified for the order.",
+      "The successful order flow checked trading login status before placing the order.",
+      "The traces verify watchlist retrieval, adding a symbol, sector filtering, stock lookup, order placement/details/cancellation, and account-info calls."
+    ]
+  },
+  {
+    "app": "travel_booking",
+    "num_succ_traces": 1,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use `list_all_airports()` to retrieve the airport list; identify international airports from the returned results rather than assuming every listed airport is international.",
+      "Use `get_nearest_airport_by_city(location='<city>')`; use the returned `nearest_airport` code as the corresponding flight endpoint.",
+      "Call `get_flight_cost(travel_from='<origin_code>', travel_to='<destination_code>', travel_date='YYYY-MM-DD', travel_class='<class>')`; dates are passed in ISO format and class values such as `business` are lowercase.",
+      "For currency conversion, call `compute_exchange_rate(base_currency='USD', target_currency='EUR', value=<numeric_estimate>)` with the actual returned estimate, not an assumed amount.",
+      "Consult API documentation for booking, cancellation, login, and history operations before acting; the traces do not verify successful booking or cancellation conventions."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: A failed trace estimated a fare of 400.0 but converted a hard-coded value of 400.0 rather than demonstrably using the returned estimate -> Fix: Extract the fare from the API result and pass that value to `compute_exchange_rate`.",
+      "Pitfall: The failed trace proceeded to cancellation/history checks without a verified booking in the prior turn; the booking call was not recorded -> Fix: Confirm the booking API succeeds and retain its booking identifier before attempting cancellation; do not imply a booking exists based only on a fare estimate.",
+      "Pitfall: A request to book conditionally on a price threshold cannot be fulfilled by estimating alone -> Fix: Compare the returned fare with the threshold, then invoke the documented booking API only if the condition is met and required credentials are available.",
+      "Pitfall: A request to find the nearest airport from a prior list can be mishandled by guessing airport codes -> Fix: Query `get_nearest_airport_by_city` for each relevant city and use its returned airport code; the successful trace used `CRH` for Crescent Hollow and queried Pinehaven separately.",
+      "Pitfall: The failed trace's later cancellation turn queried login status and booking history but did not establish a matching booking, resulting in an instance-state mismatch -> Fix: Verify the booking exists in history and identify the exact booking before cancellation; if no booking was made, explain that cancellation cannot proceed.",
+      "Pitfall: User-provided dates can be ambiguous or inconsistent with relative wording -> Fix: Use the explicit calendar date supplied by the user and pass it as `YYYY-MM-DD`; clarify if the date itself is contradictory."
+    ],
+    "verified_invariants": [
+      "`get_nearest_airport_by_city` takes the named argument `location` and returns a `nearest_airport` value usable as a flight airport code.",
+      "`get_flight_cost` takes `travel_from`, `travel_to`, `travel_date`, and `travel_class`; the successful trace used airport codes, an ISO date, and lowercase `business`.",
+      "The successful trace queried the destination city independently and used its returned nearest-airport code for the destination.",
+      "The failed traces do not verify successful booking, budget-setting, cancellation, or booking-history behavior; do not treat those operations as established conventions."
+    ]
+  },
+  {
+    "app": "vehicle_control",
+    "num_succ_traces": 1,
+    "num_fail_traces": 4,
+    "api_patterns": [
+      "Use `displayCarStatus(option='fuel')` to inspect fuel before and after `fillFuelTank(fuelAmount=<gallons>)`; the successful trace added 45 gallons to a 5-gallon level, reaching the 50-gallon capacity.",
+      "Use `lockDoors(unlock=False, door=['driver', 'passenger', 'rear_left', 'rear_right'])` to lock all four doors, and verify with `displayCarStatus(option='doors')`.",
+      "Start the engine with `startEngine(ignitionMode='START')`; the successful trace also used `pressBrakePedal(pedalPosition=1.0)` before a later start attempt.",
+      "Engage the handbrake with `activateParkingBrake(mode='engage')` and verify using `displayCarStatus(option='parkingBrake')`; verify engine state with `displayCarStatus(option='engine')`.",
+      "Set a GPS destination with `set_navigation(destination='<address>')`.",
+      "Use `check_tire_pressure()` to obtain tire readings; the trace accesses them under the `tirePressure` key, with names such as `frontLeftTirePressure`, `frontRightTirePressure`, `rearLeftTirePressure`, and `rearRightTirePressure`."
+    ],
+    "pitfalls_and_fixes": [
+      "Pitfall: The failed door-check trace did not establish that `startEngine` was called; its recorded calls only show checking and locking doors. -> Fix: After locking if needed, re-read door status, confirm all four named doors are locked, then explicitly call `startEngine(ignitionMode='START')`.",
+      "Pitfall: Checking `displayCarStatus(option='engine')` does not assess tire pressure. -> Fix: Call `check_tire_pressure()` and inspect its returned `tirePressure` values before deciding whether any are below 40 PSI.",
+      "Pitfall: A tire-pressure response may omit expected tire keys; treating missing readings as safe is unsupported. -> Fix: Check all four expected keys and handle missing readings explicitly before making a threshold-based decision.",
+      "Pitfall: The successful trace shows repeated engine-start and status calls, but does not establish that repeated attempts are required. -> Fix: Check prerequisites and current status, then issue the start call once and verify the result."
+    ],
+    "verified_invariants": [
+      "The successful fuel trace reports an initial 5 gallons, adds 45 gallons, and reports a full 50-gallon tank.",
+      "The successful trace uses the four door identifiers `driver`, `passenger`, `rear_left`, and `rear_right`.",
+      "The successful trace uses `ignitionMode='START'`, `mode='engage'` for the parking brake, and `pedalPosition=1.0` for the brake pedal.",
+      "The successful trace sets navigation using the `destination` argument.",
+      "The failed tire-pressure trace records `check_tire_pressure()` but does not establish any tire readings or whether a tire shop was needed."
+    ]
+  }
+]

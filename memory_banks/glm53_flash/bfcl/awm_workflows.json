@@ -1,0 +1,319 @@
+[
+  {
+    "name": "find_nearest_airport_and_flight_cost",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when the user wants to plan a trip: identify accessible airports, find the airport nearest to their city, and get the flight cost to a destination on a given date and travel class.",
+    "steps": [
+      "Step 1: Call list_all_airports to retrieve all currently accessible international airports.",
+      "Step 2: Call get_nearest_airport_by_city with the user's location (parameter name is 'location') to find the closest airport and its code.",
+      "Step 3: If needed, consult the API doc for get_flight_cost to confirm required parameters.",
+      "Step 4: Call get_flight_cost with the origin airport code from Step 2, the destination airport code, the <travel_date>, and the <travel_class> to get the price."
+    ],
+    "example_apis": [
+      "apis.travel_booking.list_all_airports",
+      "apis.travel_booking.get_nearest_airport_by_city",
+      "apis.travel_booking.get_flight_cost"
+    ]
+  },
+  {
+    "name": "authenticate_travel_and_check_card_balance",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when the user needs to log into their travel account with client credentials and then retrieve account financial info such as a linked credit card balance.",
+    "steps": [
+      "Step 1: Check current login state with travel_get_login_status and inspect available API descriptions if authentication fails initially.",
+      "Step 2: Call authenticate_travel with <client_id>, <client_secret>, <refresh_token>, <grant_type>, and the user's first and last name to obtain an <access_token>.",
+      "Step 3: Call get_credit_card_balance using the <access_token> and the <card_id> of the linked card to retrieve the current balance."
+    ],
+    "example_apis": [
+      "apis.travel_booking.travel_get_login_status",
+      "apis.travel_booking.authenticate_travel",
+      "apis.travel_booking.get_credit_card_balance"
+    ]
+  },
+  {
+    "name": "compute_average_of_user_values",
+    "apps": [
+      "math_api"
+    ],
+    "description": "Use when the user provides a list of numeric values (e.g., recent purchase amounts) and asks for their average or mean.",
+    "steps": [
+      "Step 1: Collect the numeric values supplied by the user (e.g., <amount_1>, <amount_2>, ...).",
+      "Step 2: Call math_api.mean with the list of values to compute the average.",
+      "Step 3: Report the computed mean back to the user in a clear summary."
+    ],
+    "example_apis": [
+      "apis.math_api.mean"
+    ]
+  },
+  {
+    "name": "inspect_script_and_notify_user",
+    "apps": [
+      "gorilla_file_system",
+      "message_api"
+    ],
+    "description": "Use when the user wants to inspect a Python script in the current directory (find files, extract function names or specific patterns via grep) and then notify a contact about the findings via a messaging app.",
+    "steps": [
+      "Step 1: Determine the current working directory and list its non-hidden contents to locate the target Python file.",
+      "Step 2: Use grep on the identified file with a pattern like 'def ' to find the function name(s) defined in the script.",
+      "Step 3: Use grep with the user-specified pattern (e.g., 'update') to find every mention of the target term in the script.",
+      "Step 4: In the messaging app, list users and resolve the recipient's name to their user_id, then send a message containing the first finding with the requested message text.",
+      "Step 5: Verify delivery by viewing the messages sent from the user's account and confirm the message appears."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.ls",
+      "apis.gorilla_file_system.grep",
+      "apis.message_api.list_users",
+      "apis.message_api.get_user_id",
+      "apis.message_api.send_message",
+      "apis.message_api.view_messages_sent"
+    ]
+  },
+  {
+    "name": "extract_code_patterns_and_report",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Use when the user wants to analyze a script file in the file system: locate the file, then extract structural information (function definitions, variable names, or keyword occurrences) via grep and report the results.",
+    "steps": [
+      "Step 1: Check the current working directory and list files (excluding hidden ones) to identify the target script file.",
+      "Step 2: Run grep on the file with a structural pattern (e.g., 'def ') to identify function names.",
+      "Step 3: Run grep with additional user-specified patterns to extract all relevant mentions or occurrences.",
+      "Step 4: Summarize the findings (file name, function names, pattern matches) back to the user."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.ls",
+      "apis.gorilla_file_system.grep"
+    ]
+  },
+  {
+    "name": "send_verified_message_to_contact",
+    "apps": [
+      "message_api"
+    ],
+    "description": "Use when the user wants to send a message to a named contact and confirm it was delivered, optionally relaying content gathered from another app.",
+    "steps": [
+      "Step 1: List users in the messaging app to find the recipient by name.",
+      "Step 2: Resolve the recipient's name to their user_id (or use the user-provided id for the sender).",
+      "Step 3: Send the message with the requested content to the recipient's user_id.",
+      "Step 4: View sent messages to verify the message was successfully delivered."
+    ],
+    "example_apis": [
+      "apis.message_api.list_users",
+      "apis.message_api.get_user_id",
+      "apis.message_api.send_message",
+      "apis.message_api.view_messages_sent"
+    ]
+  },
+  {
+    "name": "watchlist_stock_tracking_and_notification",
+    "apps": [
+      "trading_bot",
+      "message_api"
+    ],
+    "description": "Use when the user wants to look up a stock by company name, check its current price, add it to the watchlist, review the watchlist, and optionally notify another user about the stock via a message.",
+    "steps": [
+      "Step 1: Resolve the company name to its ticker symbol using get_symbol_by_name with the company name abstracted as <company_name>.",
+      "Step 2: Fetch the current stock price and details with get_stock_info using the resolved symbol <ticker_symbol>.",
+      "Step 3: Add the stock to the watchlist with add_to_watchlist, passing the ticker as the 'stock' argument (note: the parameter is 'stock', not 'symbol').",
+      "Step 4: Verify the addition by calling get_watchlist and confirming <ticker_symbol> appears.",
+      "Step 5: If notifying someone, verify message login status, resolve the recipient's name or use the provided receiver id <receiver_id>, and send_message with the abstracted content <message_body>.",
+      "Step 6: Confirm delivery by calling view_messages_sent."
+    ],
+    "example_apis": [
+      "trading_bot.get_symbol_by_name",
+      "trading_bot.get_stock_info",
+      "trading_bot.add_to_watchlist",
+      "trading_bot.get_watchlist",
+      "message_api.message_get_login_status",
+      "message_api.get_user_id",
+      "message_api.send_message",
+      "message_api.view_messages_sent"
+    ]
+  },
+  {
+    "name": "place_order_and_report_via_message",
+    "apps": [
+      "trading_bot",
+      "message_api"
+    ],
+    "description": "Use when the user wants to execute a trade (buy/sell a number of shares at market price), review the resulting order details, and send a confirmation message to another user (e.g., customer service) summarizing the order.",
+    "steps": [
+      "Step 1: Resolve the company name <company_name> to its ticker symbol with get_symbol_by_name.",
+      "Step 2: Get the current market price via get_stock_info for <ticker_symbol> and check account info with get_account_info to ensure sufficient funds.",
+      "Step 3: Place the order with place_order using order_type <order_type>, symbol <ticker_symbol>, the market price, and amount <share_quantity>.",
+      "Step 4: Retrieve a comprehensive breakdown of the new order with get_order_details using the returned <order_id>, optionally cross-checking with get_order_history.",
+      "Step 5: Verify message login status, list_users and/or get_user_id to resolve the recipient <recipient_name> to their id <receiver_id>.",
+      "Step 6: send_message to <receiver_id> containing the order confirmation text with share quantity, price, and reference id <reference_id>, then verify with view_messages_sent."
+    ],
+    "example_apis": [
+      "trading_bot.get_symbol_by_name",
+      "trading_bot.get_stock_info",
+      "trading_bot.get_account_info",
+      "trading_bot.place_order",
+      "trading_bot.get_order_details",
+      "trading_bot.get_order_history",
+      "message_api.message_get_login_status",
+      "message_api.list_users",
+      "message_api.get_user_id",
+      "message_api.send_message"
+    ]
+  },
+  {
+    "name": "portfolio_review_and_message_summary",
+    "apps": [
+      "trading_bot",
+      "message_api"
+    ],
+    "description": "Use when the user asks for a review of their trading state — account info, watchlist contents, and order history — and wants a summary of sent messages or a digest message shared with another user.",
+    "steps": [
+      "Step 1: Check trading login status with trading_get_login_status.",
+      "Step 2: Retrieve account overview with get_account_info.",
+      "Step 3: Fetch current watchlist contents with get_watchlist.",
+      "Step 4: Review past activity with get_order_history and get_order_details for specific <order_id>s if needed.",
+      "Step 5: Check message login status and view_messages_sent (or view received messages) to summarize communication history.",
+      "Step 6: If sharing the summary, resolve the recipient <receiver_id> and send_message with the abstracted digest <summary_body>."
+    ],
+    "example_apis": [
+      "trading_bot.trading_get_login_status",
+      "trading_bot.get_account_info",
+      "trading_bot.get_watchlist",
+      "trading_bot.get_order_history",
+      "trading_bot.get_order_details",
+      "message_api.message_get_login_status",
+      "message_api.view_messages_sent",
+      "message_api.send_message"
+    ]
+  },
+  {
+    "name": "create_directory_in_folder",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Use when the user asks to create a new subdirectory inside an existing folder in the current working directory.",
+    "steps": [
+      "Step 1: Navigate into the target folder using cd(folder='<placeholder>').",
+      "Step 2: Confirm the current location with pwd() if needed.",
+      "Step 3: Create the new directory with mkdir(dir_name='<placeholder>').",
+      "Step 4: Verify creation by listing contents with ls()."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.cd",
+      "apis.gorilla_file_system.pwd",
+      "apis.gorilla_file_system.mkdir",
+      "apis.gorilla_file_system.ls"
+    ]
+  },
+  {
+    "name": "find_files_by_name_pattern",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Use when the user asks to list or locate files whose names contain a given substring within a directory.",
+    "steps": [
+      "Step 1: Ensure you are in the target directory (cd(folder='<placeholder>') if needed).",
+      "Step 2: Search recursively with find(path='.', name='<placeholder>').",
+      "Step 3: Report the matched file paths to the user."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.cd",
+      "apis.gorilla_file_system.find"
+    ]
+  },
+  {
+    "name": "display_file_content",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Use when the user asks to show the full content of a specific file found on the file system.",
+    "steps": [
+      "Step 1: Identify the target file path (e.g., from a previous find or ls result).",
+      "Step 2: Read the file with cat(file_name='<placeholder>'), using a plain relative path without special characters like './'.",
+      "Step 3: Present the complete file content to the user."
+    ],
+    "example_apis": [
+      "apis.gorilla_file_system.cat",
+      "apis.gorilla_file_system.ls"
+    ]
+  },
+  {
+    "name": "estimate_convert_and_book_flight",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when the user wants to price a flight, optionally convert the cost to another currency, and book it conditionally if it falls under a budget threshold.",
+    "steps": [
+      "Step 1: Look up airports with list_all_airports() to resolve origin and destination into airport codes (<origin_code>, <destination_code>).",
+      "Step 2: Fetch the flight price with get_flight_cost(travel_from='<origin_code>', travel_to='<destination_code>', travel_date='<date>', travel_class='<class>') and extract the cost from the returned travel_cost_list.",
+      "Step 3: If a currency conversion is requested, call compute_exchange_rate(base_currency='<base_currency>', target_currency='<target_currency>', value=<cost>).",
+      "Step 4: If the cost is below the user's budget threshold, book with book_flight(access_token='<access_token>', card_id='<card_id>', travel_date='<date>', travel_from='<origin_code>', travel_to='<destination_code>', travel_class='<class>'); otherwise skip booking and report the cost.",
+      "Step 5: Summarize the cost, converted value, and booking status to the user."
+    ],
+    "example_apis": [
+      "travel_booking.list_all_airports",
+      "travel_booking.get_flight_cost",
+      "travel_booking.compute_exchange_rate",
+      "travel_booking.book_flight"
+    ]
+  },
+  {
+    "name": "cancel_existing_flight_booking",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Use when the user can no longer take a previously booked flight and wants to cancel the reservation.",
+    "steps": [
+      "Step 1: Consult the API doc for cancel_booking if argument requirements are unclear.",
+      "Step 2: Call cancel_booking(access_token='<access_token>', booking_id='<booking_id>') using the booking ID returned from the earlier book_flight call.",
+      "Step 3: Confirm the cancellation to the user, referencing the route and date."
+    ],
+    "example_apis": [
+      "travel_booking.cancel_booking"
+    ]
+  },
+  {
+    "name": "announce_travel_change_on_twitter",
+    "apps": [
+      "posting_api"
+    ],
+    "description": "Use when the user wants to publicly share a travel plan change (e.g., a cancellation) as a tweet with hashtags.",
+    "steps": [
+      "Step 1: Authenticate with authenticate_twitter(username='<username>', password='<password>').",
+      "Step 2: Compose the message from the user's provided text and attach the requested hashtags as tags (e.g., ['#<hashtag_1>', '#<hashtag_2>']).",
+      "Step 3: Post with post_tweet(content='<message>', tags=['#<hashtag_1>', '#<hashtag_2>']) and confirm publication."
+    ],
+    "example_apis": [
+      "posting_api.authenticate_twitter",
+      "posting_api.post_tweet"
+    ]
+  },
+  {
+    "name": "vehicle_pretrip_safety_check",
+    "apps": [
+      "vehicle_control"
+    ],
+    "description": "Use when preparing a vehicle for a trip: secure the vehicle, start the engine, and verify tire safety before departure.",
+    "steps": [
+      "Step 1: Lock all doors (driver, passenger, rear_left, rear_right) by calling lockDoors with unlock=False.",
+      "Step 2: Engage the parking brake with activateParkingBrake(mode='engage').",
+      "Step 3: Press the brake pedal (pressBrakePedal with pedalPosition=1.0) before starting the engine, since engine start requires the brake pedal to be pressed.",
+      "Step 4: Start the engine with startEngine(ignitionMode='START').",
+      "Step 5: Check tire pressure with check_tire_pressure and compare readings against safe thresholds to decide whether the vehicle is safe to proceed.",
+      "Step 6: If tire pressure is unsafe, find the nearest tire shop with find_nearest_tire_shop and set navigation to the returned <address> using set_navigation."
+    ],
+    "example_apis": [
+      "vehicle_control.lockDoors",
+      "vehicle_control.activateParkingBrake",
+      "vehicle_control.pressBrakePedal",
+      "vehicle_control.startEngine",
+      "vehicle_control.check_tire_pressure",
+      "vehicle_control.find_nearest_tire_shop",
+      "vehicle_control.set_navigation"
+    ]
+  }
+]

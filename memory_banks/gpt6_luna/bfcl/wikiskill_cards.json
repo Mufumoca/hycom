@@ -1,0 +1,74 @@
+[
+  {
+    "name": "guide_gorilla_file_system_operations",
+    "apps": [
+      "gorilla_file_system"
+    ],
+    "description": "Verified API workflow and pitfall guards for gorilla_file_system.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `gorilla_file_system`.\n## Step-by-Step Procedure\n- Use `pwd()` to confirm the current working directory and `ls()` to inspect its visible contents; `ls()` does not list hidden files by default in the verified trace.\n- Use `find(name='...')` to locate a named file or directory. Use `find(path='.', name='goal')` to search from the current directory for names containing the target term.\n- Change directories with `cd(folder='...')`; verify the resulting location with `pwd()` before creating or searching within it.\n- Create a directory with `mkdir(dir_name='...')`. The required keyword is `dir_name`, not `folder`; verify creation with `ls()`.\n## Pitfall Guards\n- Pitfall: Calling `mkdir(folder='academic_hub')` fails because `mkdir` requires `dir_name` -> Fix: Call `mkdir(dir_name='academic_hub')`, then use `ls()` to verify.\n- Pitfall: Searching from an unintended directory can miss files or search the wrong scope -> Fix: Check `pwd()` and, when needed, `cd(folder='...')` before using `find`, `grep`, `cat`, or `diff`.\n- Pitfall: Assuming a file exists or is in the current directory without checking -> Fix: Use `find(name='filename')` to locate it before operating on it.",
+    "validated": true
+  },
+  {
+    "name": "guide_math_api_operations",
+    "apps": [
+      "math_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for math_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `math_api`.\n## Step-by-Step Procedure\n- Inspect the API documentation for the specific math function before calling it (for example, `apis.api_docs.show_api_doc(app_name=\"math_api\", api_name=\"mean\")`).\n- Call `mean` with a `numbers` list, e.g. `apis.math_api.mean(numbers=[227.16, 2.552, 227.11, 227.09])`.\n- For calculations based on another API’s output, retrieve the source values first, then pass the requested values to the math function in the next turn.\n## Pitfall Guards\n- Pitfall: The traces show no failed math_api calls, so no math-specific failure convention is verified -> Fix: Follow the documented function signature and use the observed `numbers=[...]` argument for `mean`.\n- Pitfall: A requested average can be computed from the wrong or incomplete source values if the upstream data is not retrieved first -> Fix: Fetch the relevant stock details, identify price, volume, MA5, and MA20, then pass those four values to `mean`.\n- Pitfall: `complete_turn` is not an active app API in the traces and attempts to call it through `apis` raise an error -> Fix: Do not call it as `apis.complete_turn`; report the result through the supported interaction mechanism.",
+    "validated": true
+  },
+  {
+    "name": "guide_message_api_operations",
+    "apps": [
+      "message_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for message_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `message_api`.\n## Step-by-Step Procedure\n- Check message_get_login_status() before sending; if the user is logged out, call message_login(user_id='USR...') first.\n- Send with send_message(receiver_id='USR...', message='...'); receiver_id is the recipient's user ID and message is the body.\n- Resolve a recipient's ID with get_user_id(user='Name') when the user gives a name; use the returned ID as receiver_id.\n- Use view_messages_sent() to verify or display sent messages.\n## Pitfall Guards\n- Pitfall: Sending before checking authentication can fail when the user is logged out -> Fix: Call message_get_login_status() and, if needed, message_login(user_id=...).\n- Pitfall: A recipient name is not interchangeable with a recipient ID -> Fix: Resolve names using get_user_id(user=...) and pass the resulting ID to send_message; if an ID is already supplied, use it directly.\n- Pitfall: Assuming a message was sent without checking -> Fix: Call view_messages_sent() to confirm the sent-message record.",
+    "validated": true
+  },
+  {
+    "name": "guide_posting_api_operations",
+    "apps": [
+      "posting_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for posting_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `posting_api`.\n## Step-by-Step Procedure\n- Check authentication state with posting_get_login_status() before posting or commenting; authenticate with authenticate_twitter(username=..., password=...) when needed.\n- Post text with post_tweet(content=..., tags=[...], mentions=[...]); tags and mentions are separate list arguments, and the returned tweet ID can be used for follow-up actions.\n- Use comment(tweet_id=..., comment_content=...) to add a comment to a tweet.\n- Use get_tweet(tweet_id=...) to inspect a tweet before performing a follow-up action; get_user_tweets(username=...) is also used to inspect a user's tweets.\n## Pitfall Guards\n- Pitfall: Posting or commenting without checking whether the account is logged in can leave a prerequisite unmet -> Fix: Call posting_get_login_status() first and authenticate_twitter(username=..., password=...) if required.\n- Pitfall: A follow-up comment needs the target tweet's ID, not just its text -> Fix: Obtain or retain the tweet ID (for example, from the post result or get_tweet) and pass it as tweet_id to comment().",
+    "validated": true
+  },
+  {
+    "name": "guide_ticket_api_operations",
+    "apps": [
+      "ticket_api"
+    ],
+    "description": "Verified API workflow and pitfall guards for ticket_api.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `ticket_api`.\n## Step-by-Step Procedure\n- Call ticket_api.ticket_get_login_status() before ticket operations that require authentication; successful traces show close_ticket used directly, so authentication requirements may vary by endpoint.\n- Use get_user_tickets() to find the user's tickets, then get_ticket(ticket_id=...) to inspect a specific ticket.\n- Use close_ticket(ticket_id=...) to close a known ticket.\n- Use resolve_ticket(ticket_id=..., resolution=...) to submit a resolution; pass the user's requested resolution text exactly.\n## Pitfall Guards\n- Pitfall: A ticket lookup can return a ticket ID, but that does not establish that the ticket is the intended instance for a later action -> Fix: Verify the ticket's details and match it to the user's described issue before resolving or closing it.\n- Pitfall: The failed trace ended with an instance_state_mismatch after resolving ticket 1, despite retrieving it -> Fix: Confirm the ticket's current state and that it is eligible for resolution before calling resolve_ticket; the trace does not establish the precise cause of the mismatch.",
+    "validated": true
+  },
+  {
+    "name": "guide_trading_bot_operations",
+    "apps": [
+      "trading_bot"
+    ],
+    "description": "Verified API workflow and pitfall guards for trading_bot.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `trading_bot`.\n## Step-by-Step Procedure\n- Use get_watchlist() to list monitored stocks; add a stock with add_to_watchlist(stock='<symbol>').\n- Resolve company names with get_symbol_by_name(name='<company name>') before requesting get_stock_info(symbol='<symbol>').\n- Use get_available_stocks(sector='<sector>') to list stocks in a sector.\n- Before placing an order, check trading_get_login_status(); place_order uses order_type='Buy' or 'Sell', symbol, price, and amount. The successful trace fetched the stock price first and used it as the market-rate price.\n## Pitfall Guards\n- Pitfall: A company name is not necessarily a valid stock symbol -> Fix: Call get_symbol_by_name(name=...) first, check that a symbol was found, then pass that symbol to get_stock_info(symbol=...).\n- Pitfall: Calling complete_turn as though it were an API on the trading_bot app raises an inactive-app error -> Fix: Do not call it through apis.complete_turn; report the result through the supported turn-completion mechanism, if available.\n- Pitfall: Placing a buy order without checking authentication or the current stock price risks an invalid or unsupported order -> Fix: Check trading_get_login_status() and retrieve stock information before calling place_order with the required order_type, symbol, price, and amount.",
+    "validated": true
+  },
+  {
+    "name": "guide_travel_booking_operations",
+    "apps": [
+      "travel_booking"
+    ],
+    "description": "Verified API workflow and pitfall guards for travel_booking.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `travel_booking`.\n## Step-by-Step Procedure\n- Use `list_all_airports()` to retrieve the airport list; identify international airports from the returned results rather than assuming every listed airport is international.\n- Use `get_nearest_airport_by_city(location='<city>')`; use the returned `nearest_airport` code as the corresponding flight endpoint.\n- Call `get_flight_cost(travel_from='<origin_code>', travel_to='<destination_code>', travel_date='YYYY-MM-DD', travel_class='<class>')`; dates are passed in ISO format and class values such as `business` are lowercase.\n- For currency conversion, call `compute_exchange_rate(base_currency='USD', target_currency='EUR', value=<numeric_estimate>)` with the actual returned estimate, not an assumed amount.\n## Pitfall Guards\n- Pitfall: A failed trace estimated a fare of 400.0 but converted a hard-coded value of 400.0 rather than demonstrably using the returned estimate -> Fix: Extract the fare from the API result and pass that value to `compute_exchange_rate`.\n- Pitfall: The failed trace proceeded to cancellation/history checks without a verified booking in the prior turn; the booking call was not recorded -> Fix: Confirm the booking API succeeds and retain its booking identifier before attempting cancellation; do not imply a booking exists based only on a fare estimate.\n- Pitfall: A request to book conditionally on a price threshold cannot be fulfilled by estimating alone -> Fix: Compare the returned fare with the threshold, then invoke the documented booking API only if the condition is met and required credentials are available.\n- Pitfall: A request to find the nearest airport from a prior list can be mishandled by guessing airport codes -> Fix: Query `get_nearest_airport_by_city` for each relevant city and use its returned airport code; the successful trace used `CRH` for Crescent Hollow and queried Pinehaven separately.",
+    "validated": true
+  },
+  {
+    "name": "guide_vehicle_control_operations",
+    "apps": [
+      "vehicle_control"
+    ],
+    "description": "Verified API workflow and pitfall guards for vehicle_control.",
+    "skill_md": "## When to Use\nMulti-turn operations involving `vehicle_control`.\n## Step-by-Step Procedure\n- Use `displayCarStatus(option='fuel')` to inspect fuel before and after `fillFuelTank(fuelAmount=<gallons>)`; the successful trace added 45 gallons to a 5-gallon level, reaching the 50-gallon capacity.\n- Use `lockDoors(unlock=False, door=['driver', 'passenger', 'rear_left', 'rear_right'])` to lock all four doors, and verify with `displayCarStatus(option='doors')`.\n- Start the engine with `startEngine(ignitionMode='START')`; the successful trace also used `pressBrakePedal(pedalPosition=1.0)` before a later start attempt.\n- Engage the handbrake with `activateParkingBrake(mode='engage')` and verify using `displayCarStatus(option='parkingBrake')`; verify engine state with `displayCarStatus(option='engine')`.\n## Pitfall Guards\n- Pitfall: The failed door-check trace did not establish that `startEngine` was called; its recorded calls only show checking and locking doors. -> Fix: After locking if needed, re-read door status, confirm all four named doors are locked, then explicitly call `startEngine(ignitionMode='START')`.\n- Pitfall: Checking `displayCarStatus(option='engine')` does not assess tire pressure. -> Fix: Call `check_tire_pressure()` and inspect its returned `tirePressure` values before deciding whether any are below 40 PSI.\n- Pitfall: A tire-pressure response may omit expected tire keys; treating missing readings as safe is unsupported. -> Fix: Check all four expected keys and handle missing readings explicitly before making a threshold-based decision.\n- Pitfall: The successful trace shows repeated engine-start and status calls, but does not establish that repeated attempts are required. -> Fix: Check prerequisites and current status, then issue the start call once and verify the result.",
+    "validated": true
+  }
+]

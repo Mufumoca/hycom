@@ -1,0 +1,47 @@
+[
+  {
+    "name": "guide_analytics_operations",
+    "apps": [
+      "analytics"
+    ],
+    "description": "Verified API workflow and pitfall guards for analytics.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `analytics`.\n## Step-by-Step Procedure\n- Use apis.api_docs.show_api_descriptions(app_name=\"analytics\") to discover available endpoints before calling them\n- Use apis.api_docs.show_api_doc(app_name=\"analytics\", api_name=\"<name>\") to inspect exact signature and parameter schema\n- Call apis.analytics.create_plot(time_min=..., time_max=..., value_to_plot=..., plot_type=...) to generate plots; returns a plot file path string like 'plots/<time_min>_<time_max>_<value>_<plot_type>.png'\n- Call apis.analytics.total_visits_count(time_min=..., time_max=...) to get per-date visit counts as a dict keyed by date string\n## Pitfall Guards\n- Pitfall: Attempting 'import apis' or 'import apis.api_docs' raises ImportError: Import of module 'apis' is blocked by subprocess sandbox policy -> Fix: Do not import apis; the apis object is already available in the REPL namespace, so call apis.api_docs... and apis.analytics... directly\n- Pitfall: Calling analytics APIs without first inspecting the schema risks wrong parameter names/types -> Fix: First call apis.api_docs.show_api_doc(app_name=\"analytics\", api_name=\"<name>\") to confirm signature before invoking\n- Pitfall: Assuming a plot should always be created even when a conditional question is answered negatively -> Fix: Evaluate the condition first (e.g., via total_visits_count) and only create the plot if the condition holds; otherwise report the finding via complete_task\n- Pitfall: Not reporting the final answer/plot paths to the supervisor -> Fix: Always call apis.supervisor.complete_task(answer=...) with the result and any generated plot file paths",
+    "validated": true
+  },
+  {
+    "name": "guide_company_directory_operations",
+    "apps": [
+      "company_directory"
+    ],
+    "description": "Verified API workflow and pitfall guards for company_directory.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `company_directory`.\n## Step-by-Step Procedure\n- company_directory.find_email_address(name: str) -> list[str] — returns a list of matching email addresses; always index or iterate (e.g., result[0]) rather than treating it as a string.\n- Use partial names (first name only, e.g., 'santiago', 'luis', 'Akira') to resolve an email; the API performs fuzzy/partial matching and returns all matches.\n- Call apis.api_docs.show_api_descriptions(app_name=\"company_directory\") first to discover available endpoints and signatures before invoking find_email_address.\n- find_email_address is a read-only lookup (no side effects) and is safe to call repeatedly; use it to bridge a person's name to the email required by other apps (calendar participant_email, CRM assignment).\n## Pitfall Guards\n- Pitfall: Attempting `import apis` inside the REPL raises ImportError ('Import of module apis is blocked by subprocess sandbox policy'). -> Fix: Do not import apis; the `apis` object is already injected into the environment — call apis.<app>.<method>(...) directly.\n- Pitfall: Treating find_email_address's return value as a plain string (e.g., passing it directly as participant_email) fails because it returns a list. -> Fix: Extract the element, e.g., email = apis.company_directory.find_email_address(name=\"santiago\")[0].\n- Pitfall: Assuming a single exact-name match; partial names can return multiple or unexpected addresses. -> Fix: Inspect the full returned list and select the correct entry (verify domain/format like first.last@atlas.com) before using it downstream.\n- Pitfall: Searching calendar by full email may miss events if the event stores the name differently; a name-based search ('Luis', 'Ortiz') can surface events the email query missed. -> Fix: When a lookup returns empty, retry with alternate identifiers (first name, last name, email) and union the results.",
+    "validated": true
+  },
+  {
+    "name": "guide_customer_relationship_manager_operations",
+    "apps": [
+      "customer_relationship_manager"
+    ],
+    "description": "Verified API workflow and pitfall guards for customer_relationship_manager.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `customer_relationship_manager`.\n## Step-by-Step Procedure\n- Use apis.api_docs.show_api_descriptions(app_name=\"customer_relationship_manager\") to list available endpoints and signatures before calling.\n- Use apis.api_docs.show_api_doc(app_name=\"customer_relationship_manager\", api_name=\"<endpoint>\") to inspect parameter schemas and return conventions.\n- Search customers with apis.customer_relationship_manager.search_customers(customer_name=\"<full name>\") which returns a list of customer dicts including customer_id.\n- Update a field with apis.customer_relationship_manager.update_customer(customer_id=\"<id>\", field=\"<field>\", new_value=\"<value>\") — e.g., field=\"status\", new_value=\"Won\".\n## Pitfall Guards\n- Pitfall: `import apis` raises ImportError: Import of module 'apis' is blocked by subprocess sandbox policy. -> Fix: Do not import apis; the `apis` object is already available in the REPL namespace — call apis.<app>.<endpoint>(...) directly.\n- Pitfall: Calling update_customer or delete_customer without first resolving the customer_id. -> Fix: Always call search_customers(customer_name=...) first and extract the exact customer_id from the returned list.\n- Pitfall: Assuming status values are lowercase or free-form. -> Fix: Use the exact enum casing shown in existing records (e.g., 'Won', 'Qualified', 'Proposal') when passing new_value.\n- Pitfall: Skipping post-mutation verification. -> Fix: Re-run search_customers after update/delete to confirm the record reflects the intended state before calling complete_task.",
+    "validated": true
+  },
+  {
+    "name": "guide_email_operations",
+    "apps": [
+      "email"
+    ],
+    "description": "Verified API workflow and pitfall guards for email.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `email`.\n## Step-by-Step Procedure\n- Discover APIs via apis.api_docs.show_api_descriptions(app_name=\"email\") before calling any email endpoint\n- Search with apis.email.search_emails(query=<name or email>, date_min=..., date_max=...) returning a list of dicts with keys email_id, inbox/outbox, sender/recipient, subject, sent_datetime, body\n- Delete by ID with apis.email.delete_email(email_id=\"<id>\") which returns 'Email deleted successfully.'\n- Fetch full message details with apis.email.get_email_information_by_id(email_id=\"<id>\")\n## Pitfall Guards\n- Pitfall: `import apis` raises ImportError ('blocked by subprocess sandbox policy') -> Fix: do not import apis; the `apis` object is already injected in the REPL, call apis.email.* directly\n- Pitfall: assuming search_emails returns a dict -> Fix: it returns a list of dicts; check type(res) and iterate, guarding with isinstance(res, list)\n- Pitfall: a single name query may miss emails (e.g. 'nia' vs 'nia.johnson@atlas.com' vs 'Nia') -> Fix: run multiple query variants and/or enumerate by date window with query=\"\" then filter sender/recipient client-side\n- Pitfall: deleting the wrong email when multiple match a sender -> Fix: inspect sent_datetime and select the max (most recent) before calling delete_email",
+    "validated": true
+  },
+  {
+    "name": "guide_project_management_operations",
+    "apps": [
+      "project_management"
+    ],
+    "description": "Verified API workflow and pitfall guards for project_management.",
+    "skill_md": "## When to Use\nMulti-step WorkBench operations on `project_management`.\n## Step-by-Step Procedure\n- Use `apis.api_docs.show_app_descriptions()` and `apis.api_docs.show_api_descriptions(app_name=\"project_management\")` to discover endpoints and parameter schemas before calling them.\n- Call `apis.project_management.search_tasks()` with optional filters such as `list_name` (e.g., \"Backlog\", \"In Progress\", \"In Review\", \"Completed\") and `assigned_to_email` to retrieve tasks.\n- Use `apis.project_management.create_task(task_name=..., assigned_to_email=..., list_name=..., due_date=..., board=...)` to create a task; all parameters are optional strings.\n- Use `apis.project_management.update_task(...)` to move or modify tasks (e.g., change list_name from \"In Progress\" to \"In Review\").\n## Pitfall Guards\n- Pitfall: `import apis` fails with `ImportError: Import of module 'apis' is blocked by subprocess sandbox policy.` -> Fix: Do not import `apis`; the `apis` object is already available in the REPL namespace. Call `apis.<app>.<endpoint>(...)` directly.\n- Pitfall: `import sys` also fails with the same sandbox ImportError. -> Fix: Avoid importing any modules; rely on the pre-injected `apis` object and built-in functions.\n- Pitfall: Assuming `search_tasks()` returns all tasks in one call; it may be paginated or filtered by default. -> Fix: Explicitly loop over each `list_name` (Backlog, In Progress, In Review, Completed) and extend a combined list, checking `isinstance(res, list)` and printing counts.\n- Pitfall: Passing a person's name directly to `assigned_to_email`. -> Fix: First resolve the email with `apis.company_directory.find_email_address(name=...)`, then pass the returned email to `search_tasks(assigned_to_email=...)`.",
+    "validated": true
+  }
+]

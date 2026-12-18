@@ -1,0 +1,134 @@
+[
+  {
+    "name": "skill_forward_latest_email_to_many",
+    "apps": [
+      "company_directory",
+      "email"
+    ],
+    "signature": "skill_forward_latest_email_to_many(apis, query, person_names)",
+    "docstring": "Apps: email, company_directory\nSearch emails matching `query`, pick the most recent one, resolve each name\nin `person_names` (list) via company_directory, and forward the email to each\nrecipient individually (one forward call per recipient).\nReturns a list of forward results.",
+    "code": "def skill_forward_latest_email_to_many(apis, query, person_names):\n    \"\"\"Apps: email, company_directory\n    Search emails matching `query`, pick the most recent one, resolve each name\n    in `person_names` (list) via company_directory, and forward the email to each\n    recipient individually (one forward call per recipient).\n    Returns a list of forward results.\n    \"\"\"\n    emails = apis.email.search_emails(query=query)\n    results = []\n    if not emails:\n        return results\n    latest = max(emails, key=lambda e: e.get(\"sent_datetime\", \"\"))\n    email_id = latest.get(\"email_id\", latest.get(\"id\"))\n    for name in person_names:\n        addr_res = apis.company_directory.find_email_address(name=name)\n        recipient = addr_res[0] if isinstance(addr_res, list) and addr_res else addr_res\n        if recipient:\n            results.append(apis.email.forward_email(email_id=email_id, recipient=recipient))\n    return results",
+    "utility_score": 36.2
+  },
+  {
+    "name": "skill_forward_latest_email_to_person",
+    "apps": [
+      "company_directory",
+      "email"
+    ],
+    "signature": "skill_forward_latest_email_to_person(apis, query, person_name)",
+    "docstring": "Apps: email, company_directory\nSearch emails matching `query`, pick the most recent one by sent_datetime,\nresolve `person_name`'s address via company_directory, and forward the email.\nReturns the forward result string, or None if no matching email / address found.",
+    "code": "def skill_forward_latest_email_to_person(apis, query, person_name):\n    \"\"\"Apps: email, company_directory\n    Search emails matching `query`, pick the most recent one by sent_datetime,\n    resolve `person_name`'s address via company_directory, and forward the email.\n    Returns the forward result string, or None if no matching email / address found.\n    \"\"\"\n    emails = apis.email.search_emails(query=query)\n    if not emails:\n        return None\n    latest = max(emails, key=lambda e: e.get(\"sent_datetime\", \"\"))\n    email_id = latest.get(\"email_id\", latest.get(\"id\"))\n    addr_res = apis.company_directory.find_email_address(name=person_name)\n    if isinstance(addr_res, list):\n        recipient = addr_res[0] if addr_res else None\n    else:\n        recipient = addr_res\n    if not recipient:\n        return None\n    return apis.email.forward_email(email_id=email_id, recipient=recipient)",
+    "utility_score": 36.2
+  },
+  {
+    "name": "skill_crm_bulk_reassign_by_email",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_crm_bulk_reassign_by_email(apis, from_email, to_email, status=None, product_interest=None)",
+    "docstring": "Apps: customer_relationship_manager, company_directory\nFinds all customers assigned to `from_email` (resolving a person name via\ncompany_directory if needed) and reassigns them to `to_email`.\nReturns the list of updated customers.",
+    "code": "def skill_crm_bulk_reassign_by_email(apis, from_email, to_email, status=None, product_interest=None):\n    \"\"\"\n    Apps: customer_relationship_manager, company_directory\n    Finds all customers assigned to `from_email` (resolving a person name via\n    company_directory if needed) and reassigns them to `to_email`.\n    Returns the list of updated customers.\n    \"\"\"\n    if '@' not in str(from_email):\n        emails = apis.company_directory.find_email_address(name=from_email)\n        from_email = emails[0] if isinstance(emails, list) and emails else from_email\n    customers = apis.customer_relationship_manager.search_customers(assigned_to_email=from_email)\n    updated = []\n    if isinstance(customers, list):\n        for c in customers:\n            res = apis.customer_relationship_manager.update_customer(customer_id=c['customer_id'], assigned_to_email=to_email)\n            updated.append(res)\n    return updated",
+    "utility_score": 35.2
+  },
+  {
+    "name": "skill_crm_bulk_reassign_by_owner",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_crm_bulk_reassign_by_owner(apis, owner_name, new_owner_name, product_interest=None, status=None)",
+    "docstring": "Apps: customer_relationship_manager, company_directory\nBulk-reassign all of one employee's customers (optionally filtered by\nproduct_interest and/or status) to a new owner.\n- owner_name: current owner's name (e.g. \"Lena\").\n- new_owner_name: new owner's name (e.g. \"Sofia\").\n- product_interest: optional filter (e.g. \"Services\").\n- status: optional status filter (e.g. \"Lead\").\nReturns a list of (customer_id, update_result) tuples.",
+    "code": "def skill_crm_bulk_reassign_by_owner(apis, owner_name, new_owner_name, product_interest=None, status=None):\n    \"\"\"\n    Apps: customer_relationship_manager, company_directory\n    Bulk-reassign all of one employee's customers (optionally filtered by\n    product_interest and/or status) to a new owner.\n    - owner_name: current owner's name (e.g. \"Lena\").\n    - new_owner_name: new owner's name (e.g. \"Sofia\").\n    - product_interest: optional filter (e.g. \"Services\").\n    - status: optional status filter (e.g. \"Lead\").\n    Returns a list of (customer_id, update_result) tuples.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=new_owner_name)\n    owner_email = emails[0] if isinstance(emails, list) and emails else emails\n    customers = apis.customer_relationship_manager.search_customers(employee=owner_name)\n    if not isinstance(customers, list):\n        customers = [customers]\n    results = []\n    for c in customers:\n        if not isinstance(c, dict):\n            continue\n        if product_interest and (c.get(\"product_interest\") or \"\").lower() != product_interest.lower():\n            continue\n        if status and (c.get(\"status\") or \"\").lower() != status.lower():\n            continue\n        res = apis.customer_relationship_manager.update_customer(\n            customer_id=c.get(\"customer_id\"), field=\"assigned_to_email\", new_value=owner_email)\n        results.append((c.get(\"customer_id\"), res))\n    return results",
+    "utility_score": 35.2
+  },
+  {
+    "name": "skill_crm_reassign_customer",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_crm_reassign_customer(apis, customer_name, new_owner_name)",
+    "docstring": "Apps: customer_relationship_manager, company_directory\nReassign a single customer in the CRM to a new owner.\n- customer_name: name of the customer to reassign (e.g. \"Avery Martinez\").\n- new_owner_name: first or full name of the new owner employee (e.g. \"Nadia\").\nLooks up the owner's email via company_directory.find_email_address, searches\nthe CRM for the customer, and updates each matching record's assigned_to_email.\nReturns a list of update results (one per matched customer).",
+    "code": "def skill_crm_reassign_customer(apis, customer_name, new_owner_name):\n    \"\"\"\n    Apps: customer_relationship_manager, company_directory\n    Reassign a single customer in the CRM to a new owner.\n    - customer_name: name of the customer to reassign (e.g. \"Avery Martinez\").\n    - new_owner_name: first or full name of the new owner employee (e.g. \"Nadia\").\n    Looks up the owner's email via company_directory.find_email_address, searches\n    the CRM for the customer, and updates each matching record's assigned_to_email.\n    Returns a list of update results (one per matched customer).\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=new_owner_name)\n    owner_email = emails[0] if isinstance(emails, list) and emails else emails\n    customers = apis.customer_relationship_manager.search_customers(customer_name=customer_name)\n    if not isinstance(customers, list):\n        customers = [customers]\n    results = []\n    for c in customers:\n        cid = c.get(\"customer_id\") if isinstance(c, dict) else c\n        results.append(apis.customer_relationship_manager.update_customer(\n            customer_id=cid, field=\"assigned_to_email\", new_value=owner_email))\n    return results",
+    "utility_score": 35.2
+  },
+  {
+    "name": "skill_project_bulk_update_tasks",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_project_bulk_update_tasks(apis, person_name, from_status, field, new_value)",
+    "docstring": "Apps: project_management, company_directory\nFind all tasks assigned to a person (resolved via company_directory) that are\nin a given status, and update one field on each of them.\n\nParameters:\n    apis: WorkBench API handle.\n    person_name (str): person's name, e.g. \"luis\".\n    from_status (str): status/list to filter on, e.g. \"In Review\".\n    field (str): task field to update, e.g. \"status\" or \"list_name\".\n    new_value (str): new value for the field, e.g. \"Completed\".\n\nReturns:\n    list of dicts: the update API responses for each changed task.",
+    "code": "def skill_project_bulk_update_tasks(apis, person_name, from_status, field, new_value):\n    \"\"\"\n    Apps: project_management, company_directory\n    Find all tasks assigned to a person (resolved via company_directory) that are\n    in a given status, and update one field on each of them.\n\n    Parameters:\n        apis: WorkBench API handle.\n        person_name (str): person's name, e.g. \"luis\".\n        from_status (str): status/list to filter on, e.g. \"In Review\".\n        field (str): task field to update, e.g. \"status\" or \"list_name\".\n        new_value (str): new value for the field, e.g. \"Completed\".\n\n    Returns:\n        list of dicts: the update API responses for each changed task.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=person_name)\n    email = emails[0] if isinstance(emails, list) and emails else None\n\n    tasks = []\n    try:\n        if email:\n            tasks = apis.project_management.search_tasks(assigned_to_email=email) or []\n    except Exception:\n        tasks = []\n    if not tasks:\n        try:\n            tasks = apis.project_management.search_tasks(assignee=person_name) or []\n        except Exception:\n            tasks = []\n\n    target = str(from_status).strip().lower().replace(\"_\", \" \")\n    results = []\n    for t in tasks:\n        status = str(t.get(\"status\") or t.get(\"list_name\") or \"\").strip().lower().replace(\"_\", \" \")\n        if status == target:\n            tid = t.get(\"task_id\", t.get(\"id\"))\n            results.append(apis.project_management.update_task(task_id=tid, field=field, new_value=new_value))\n    return results",
+    "utility_score": 33.2
+  },
+  {
+    "name": "skill_project_reassign_tasks",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_project_reassign_tasks(apis, from_person, to_person, status=None)",
+    "docstring": "Apps: project_management, company_directory\nReassign all tasks of one person to another person, optionally filtered by status.\n\nParameters:\n    apis: WorkBench API handle.\n    from_person (str): current assignee's name, e.g. \"santiago\".\n    to_person (str): new assignee's name, e.g. \"fatima\".\n    status (str | None): if given, only reassign tasks in this status (e.g. \"In Progress\").\n\nReturns:\n    list of dicts: update responses for each reassigned task.",
+    "code": "def skill_project_reassign_tasks(apis, from_person, to_person, status=None):\n    \"\"\"\n    Apps: project_management, company_directory\n    Reassign all tasks of one person to another person, optionally filtered by status.\n\n    Parameters:\n        apis: WorkBench API handle.\n        from_person (str): current assignee's name, e.g. \"santiago\".\n        to_person (str): new assignee's name, e.g. \"fatima\".\n        status (str | None): if given, only reassign tasks in this status (e.g. \"In Progress\").\n\n    Returns:\n        list of dicts: update responses for each reassigned task.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=from_person)\n    email = emails[0] if isinstance(emails, list) and emails else None\n\n    tasks = []\n    try:\n        if email:\n            tasks = apis.project_management.search_tasks(assigned_to_email=email) or []\n    except Exception:\n        tasks = []\n    if not tasks:\n        try:\n            tasks = apis.project_management.search_tasks(assignee=from_person) or []\n        except Exception:\n            tasks = []\n\n    target = str(status).strip().lower().replace(\"_\", \" \") if status else None\n    results = []\n    for t in tasks:\n        if target is not None:\n            cur = str(t.get(\"status\") or t.get(\"list_name\") or \"\").strip().lower().replace(\"_\", \" \")\n            if cur != target:\n                continue\n        tid = t.get(\"task_id\", t.get(\"id\"))\n        results.append(apis.project_management.update_task(task_id=tid, field=\"assignee\", new_value=to_person))\n    return results",
+    "utility_score": 33.2
+  },
+  {
+    "name": "skill_project_count_tasks_by_status",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_project_count_tasks_by_status(apis, person_name)",
+    "docstring": "Apps: project_management, company_directory\nSummarize a person's tasks grouped by status/list name.\n\nParameters:\n    apis: WorkBench API handle.\n    person_name (str): person's name, e.g. \"luis\".\n\nReturns:\n    dict: mapping status -> list of task ids for that person.",
+    "code": "def skill_project_count_tasks_by_status(apis, person_name):\n    \"\"\"\n    Apps: project_management, company_directory\n    Summarize a person's tasks grouped by status/list name.\n\n    Parameters:\n        apis: WorkBench API handle.\n        person_name (str): person's name, e.g. \"luis\".\n\n    Returns:\n        dict: mapping status -> list of task ids for that person.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=person_name)\n    email = emails[0] if isinstance(emails, list) and emails else None\n\n    tasks = []\n    try:\n        if email:\n            tasks = apis.project_management.search_tasks(assigned_to_email=email) or []\n    except Exception:\n        tasks = []\n    if not tasks:\n        try:\n            tasks = apis.project_management.search_tasks(assignee=person_name) or []\n        except Exception:\n            tasks = []\n\n    grouped = {}\n    for t in tasks:\n        key = str(t.get(\"status\") or t.get(\"list_name\") or \"Unknown\")\n        grouped.setdefault(key, []).append(t.get(\"task_id\", t.get(\"id\")))\n    return grouped",
+    "utility_score": 32.8
+  },
+  {
+    "name": "skill_send_email_to_person",
+    "apps": [
+      "company_directory",
+      "email"
+    ],
+    "signature": "skill_send_email_to_person(apis, name, subject, body)",
+    "docstring": "Apps: company_directory, email\nLook up a person's email address in the company directory and send them an email.\nParams: apis; name (str) - person's name; subject (str); body (str).\nReturns: result of apis.email.send_email, or raises ValueError if not found.",
+    "code": "def skill_send_email_to_person(apis, name, subject, body):\n    \"\"\"\n    Apps: company_directory, email\n    Look up a person's email address in the company directory and send them an email.\n    Params: apis; name (str) - person's name; subject (str); body (str).\n    Returns: result of apis.email.send_email, or raises ValueError if not found.\n    \"\"\"\n    addresses = apis.company_directory.find_email_address(name=name)\n    if not addresses:\n        raise ValueError(\"No email address found for %s\" % name)\n    return apis.email.send_email(recipient=addresses[0], subject=subject, body=body)",
+    "utility_score": 32.8
+  },
+  {
+    "name": "skill_crm_add_customer_for_owner",
+    "apps": [
+      "company_directory",
+      "customer_relationship_manager"
+    ],
+    "signature": "skill_crm_add_customer_for_owner(apis, customer_name, owner_name, status='Lead')",
+    "docstring": "Apps: customer_relationship_manager, company_directory\nAdd a new customer/lead to the CRM assigned to a given employee.\n- customer_name: full name of the new customer (e.g. \"Dakota Wilson\").\n- owner_name: name of the employee to assign (e.g. \"Sofia\").\n- status: initial status, defaults to \"Lead\".\nLooks up the owner's email via company_directory.find_email_address and calls\ncustomer_relationship_manager.add_customer. Returns the add_customer result.",
+    "code": "def skill_crm_add_customer_for_owner(apis, customer_name, owner_name, status=\"Lead\"):\n    \"\"\"\n    Apps: customer_relationship_manager, company_directory\n    Add a new customer/lead to the CRM assigned to a given employee.\n    - customer_name: full name of the new customer (e.g. \"Dakota Wilson\").\n    - owner_name: name of the employee to assign (e.g. \"Sofia\").\n    - status: initial status, defaults to \"Lead\".\n    Looks up the owner's email via company_directory.find_email_address and calls\n    customer_relationship_manager.add_customer. Returns the add_customer result.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=owner_name)\n    owner_email = emails[0] if isinstance(emails, list) and emails else emails\n    return apis.customer_relationship_manager.add_customer(\n        customer_name=customer_name, assigned_to_email=owner_email, status=status)",
+    "utility_score": 31.8
+  },
+  {
+    "name": "skill_project_create_task_for_person",
+    "apps": [
+      "company_directory",
+      "project_management"
+    ],
+    "signature": "skill_project_create_task_for_person(apis, person_name, title, board_name=None, deadline=None, description=None)",
+    "docstring": "Apps: project_management, company_directory\nCreates a task titled `title` assigned to `person_name`, optionally on a\nspecific board and with a deadline. Returns the created task.",
+    "code": "def skill_project_create_task_for_person(apis, person_name, title, board_name=None, deadline=None, description=None):\n    \"\"\"\n    Apps: project_management, company_directory\n    Creates a task titled `title` assigned to `person_name`, optionally on a\n    specific board and with a deadline. Returns the created task.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=person_name)\n    assignee_email = emails[0] if isinstance(emails, list) and emails else person_name\n    task = apis.project_management.create_task(title=title, assignee_email=assignee_email, deadline=deadline, description=description)\n    return task",
+    "utility_score": 31.8
+  },
+  {
+    "name": "skill_calendar_book_meeting",
+    "apps": [
+      "calendar",
+      "company_directory"
+    ],
+    "signature": "skill_calendar_book_meeting(apis, person_name, title, start_time, duration_minutes=30)",
+    "docstring": "Apps: calendar, company_directory\nBooks a meeting titled `title` with `person_name` at `start_time`.\nReturns the created event.",
+    "code": "def skill_calendar_book_meeting(apis, person_name, title, start_time, duration_minutes=30):\n    \"\"\"\n    Apps: calendar, company_directory\n    Books a meeting titled `title` with `person_name` at `start_time`.\n    Returns the created event.\n    \"\"\"\n    emails = apis.company_directory.find_email_address(name=person_name)\n    attendee_email = emails[0] if isinstance(emails, list) and emails else person_name\n    event = apis.calendar.create_event(title=title, start_time=start_time, duration_minutes=duration_minutes, attendees=[attendee_email])\n    return event",
+    "utility_score": 30.8
+  }
+]

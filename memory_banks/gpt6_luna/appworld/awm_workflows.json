@@ -1,0 +1,232 @@
+[
+  {
+    "name": "sort_photos_by_creation_month",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when photos in a directory need to be sorted into destination subdirectories according to creation month, with specified months mapped to named categories and all remaining photos assigned to a default category.",
+    "steps": [
+      "Step 1: Authenticate to the file system and list the files in <source_directory>, preserving each file's original name.",
+      "Step 2: Inspect file metadata, including creation dates, and map each file to the category specified for its creation month; assign files from other months to the default category.",
+      "Step 3: Create any missing category subdirectories under <source_directory>.",
+      "Step 4: Move each file into its category subdirectory without renaming it."
+    ],
+    "example_apis": [
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.show_file",
+      "file_system.create_directory",
+      "file_system.move_file"
+    ]
+  },
+  {
+    "name": "archive_category_directories",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Use when each category subdirectory under a parent directory should be compressed into a correspondingly named archive in a destination directory, then removed.",
+    "steps": [
+      "Step 1: Authenticate to the file system and list the category subdirectories under <source_parent_directory>.",
+      "Step 2: For each category directory, compress it into <destination_directory>/<category_name>.zip, deriving the archive name from the directory name.",
+      "Step 3: After confirming the archive was created successfully, delete the original category directory."
+    ],
+    "example_apis": [
+      "file_system.login",
+      "file_system.show_directory",
+      "file_system.compress_directory",
+      "file_system.delete_directory"
+    ]
+  },
+  {
+    "name": "delete_messages_from_sender",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when all text and voice messages from a specified phone number should be removed.",
+    "steps": [
+      "Step 1: Log in to the phone account and retain the access token.",
+      "Step 2: Search text messages from <sender_phone_number>, retrieving every page of results.",
+      "Step 3: Search voice messages from <sender_phone_number>, retrieving every page of results.",
+      "Step 4: Delete each text message using its <text_message_id> and each voice message using its <voice_message_id>."
+    ],
+    "example_apis": [
+      "apis.phone.login",
+      "apis.phone.search_text_messages",
+      "apis.phone.search_voice_messages",
+      "apis.phone.delete_text_message",
+      "apis.phone.delete_voice_message"
+    ]
+  },
+  {
+    "name": "adjust_target_alarm_and_disable_others",
+    "apps": [
+      "phone"
+    ],
+    "description": "Use when one named alarm needs to be shifted by a specified duration and all other alarms should be disabled.",
+    "steps": [
+      "Step 1: Log in to the phone account and retain the access token.",
+      "Step 2: Retrieve all alarms, paging through results if necessary.",
+      "Step 3: Identify the alarm matching <target_alarm_description> and calculate its new time by shifting it <duration> earlier or later.",
+      "Step 4: Update the target alarm with its new time, then disable every other alarm."
+    ],
+    "example_apis": [
+      "apis.phone.login",
+      "apis.phone.show_alarms",
+      "apis.phone.update_alarm"
+    ]
+  },
+  {
+    "name": "share_note_recommendations_by_text",
+    "apps": [
+      "phone",
+      "simple_note"
+    ],
+    "description": "When someone requests recommendations by text, find the relevant titles in a Simple Note note and reply to the requester with a comma-separated list.",
+    "steps": [
+      "Step 1: Log in to Phone and Simple Note using the account credentials available for the user.",
+      "Step 2: Search Phone contacts for <requester_name> and identify the matching contact and phone number.",
+      "Step 3: Search Phone messages for <requested_topic> to confirm the request, and search Simple Note for a note about <requested_topic>.",
+      "Step 4: Open the relevant note, extract the requested titles, and format them as a comma-separated list.",
+      "Step 5: Send the formatted list to the matching contact by text message."
+    ],
+    "example_apis": [
+      "phone.login",
+      "simple_note.login",
+      "phone.search_contacts",
+      "phone.search_text_messages",
+      "simple_note.search_notes",
+      "simple_note.show_note",
+      "phone.send_text_message"
+    ]
+  },
+  {
+    "name": "like_social_feed_transactions_by_contact_relationship_and_date",
+    "apps": [
+      "phone",
+      "venmo"
+    ],
+    "description": "Use when asked to like Venmo social-feed transactions involving contacts in a specified relationship group during a relative or explicit date range.",
+    "steps": [
+      "Step 1: Log in to the phone and Venmo accounts using the available account credentials.",
+      "Step 2: Look up the contact relationship categories and identify the contacts matching <relationship_group>.",
+      "Step 3: Resolve the requested date phrase, such as <relative_date_range>, using the current date and time when needed.",
+      "Step 4: Retrieve the Venmo social feed and identify every transaction involving a matching contact within the requested date range.",
+      "Step 5: Like each matching transaction, using its transaction identifier."
+    ],
+    "example_apis": [
+      "phone.login",
+      "venmo.login",
+      "phone.show_contact_relationships",
+      "phone.search_contacts",
+      "phone.get_current_date_and_time",
+      "venmo.show_social_feed",
+      "venmo.like_transaction"
+    ]
+  },
+  {
+    "name": "comment_and_like_received_payments_by_contact",
+    "apps": [
+      "phone",
+      "venmo"
+    ],
+    "description": "Use when asked to add the same comment to, and like, received Venmo payments from a specified contact group within a date range.",
+    "steps": [
+      "Step 1: Log in to the phone and Venmo accounts using the available account credentials.",
+      "Step 2: Identify contacts belonging to <relationship_group> using the phone contact relationship and search functions.",
+      "Step 3: Determine the requested date range, including its start and end dates.",
+      "Step 4: Retrieve Venmo transactions and select payments received from matching contacts within that range.",
+      "Step 5: For each matching payment, add the requested comment <comment_text> and like the transaction."
+    ],
+    "example_apis": [
+      "phone.login",
+      "venmo.login",
+      "phone.show_contact_relationships",
+      "phone.search_contacts",
+      "venmo.show_transactions",
+      "venmo.create_transaction_comment",
+      "venmo.like_transaction"
+    ]
+  },
+  {
+    "name": "update_checklist_item_status",
+    "apps": [
+      "simple_note"
+    ],
+    "description": "Use when a checklist item in a named Simple Note needs to be marked done or not done.",
+    "steps": [
+      "Step 1: Authenticate to Simple Note using the account credentials and obtain an access token.",
+      "Step 2: Search notes using the target note's title or identifying text; paginate results if needed and select the matching note.",
+      "Step 3: Retrieve the full note by its ID and locate the checklist item by its text.",
+      "Step 4: Change only that item's checkbox state to the requested status, preserving the rest of the note content.",
+      "Step 5: Save the updated content to the same note and verify the update succeeded."
+    ],
+    "example_apis": [
+      "apis.simple_note.login",
+      "apis.simple_note.search_notes",
+      "apis.simple_note.show_note",
+      "apis.simple_note.update_note"
+    ]
+  },
+  {
+    "name": "find_extreme_song_from_collection",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Find the song with the highest requested engagement metric among songs in a user's playlists, album library, or another Spotify collection.",
+    "steps": [
+      "Step 1: Authenticate to Spotify using the account credentials available for the current user.",
+      "Step 2: Retrieve the requested collection, paging through results when necessary; for playlists, fetch each playlist's song list.",
+      "Step 3: Deduplicate songs by their stable IDs, then retrieve any song details needed to compare the requested metric.",
+      "Step 4: Select the song with the maximum requested metric and report its requested attribute, such as its title."
+    ],
+    "example_apis": [
+      "apis.spotify.login",
+      "apis.spotify.show_playlist_library",
+      "apis.spotify.show_playlist",
+      "apis.spotify.show_album_library",
+      "apis.spotify.show_song"
+    ]
+  },
+  {
+    "name": "set_ratings_for_collection_by_like_status",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Set or adjust ratings for songs in a specified Spotify collection, applying one target rating to liked songs and optionally another to songs that are not liked.",
+    "steps": [
+      "Step 1: Authenticate to Spotify and retrieve the songs in the requested collection, including playlist contents when applicable.",
+      "Step 2: Retrieve the user's liked songs and existing song reviews; match records by song ID.",
+      "Step 3: Filter collection songs by the requested like status and compare each existing rating with the target rating.",
+      "Step 4: Create or update a review only when needed to satisfy the requested rating rule, then verify the resulting ratings."
+    ],
+    "example_apis": [
+      "apis.spotify.login",
+      "apis.spotify.show_playlist_library",
+      "apis.spotify.show_playlist",
+      "apis.spotify.show_album_library",
+      "apis.spotify.show_song_library",
+      "apis.spotify.show_liked_songs",
+      "apis.spotify.show_song_reviews",
+      "apis.spotify.review_song",
+      "apis.spotify.update_song_review"
+    ]
+  },
+  {
+    "name": "refund_accidentally_approved_request",
+    "apps": [
+      "venmo"
+    ],
+    "description": "When a sent Venmo payment request to <recipient> was accidental and has been approved, find the relevant request and send the recipient the same amount back.",
+    "steps": [
+      "Step 1: Log in to the Venmo account and obtain an access token.",
+      "Step 2: Retrieve sent payment requests, including approved requests; paginate through results if needed.",
+      "Step 3: Filter requests for <recipient> and identify the relevant request, typically the most recent matching request.",
+      "Step 4: Create a private transaction to the recipient's email for the request's amount, with a description explaining that it is a refund."
+    ],
+    "example_apis": [
+      "venmo.login",
+      "venmo.show_sent_payment_requests",
+      "venmo.create_transaction"
+    ]
+  }
+]

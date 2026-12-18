@@ -1,0 +1,56 @@
+[
+  {
+    "name": "guide_file_system_operations",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Verified API workflow and pitfall guards for file_system.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `file_system`.\n## Step-by-Step Procedure\n- Use apis.file_system.login(username, password) to obtain an access_token before calling file_system APIs that require authentication.\n- Use apis.file_system.directory_exists(access_token, directory_path) to check if a directory exists before creating files in it.\n- Use apis.file_system.create_file(access_token, file_path, content) to create a file; file_path can include '~' for home directory.\n- Use apis.file_system.show_file(access_token, file_path) to verify file contents after creation.\n## Pitfall Guards\n- Pitfall: Attempting to import 'apis' module directly (e.g., 'import apis') causes 'Usage of the following module is not allowed: apis.' -> Fix: Use 'from apis import api_docs, supervisor, file_system' or access via the pre-imported 'apis' object without explicit import.\n- Pitfall: Importing 'io' module causes 'Usage of the following module is not allowed: io.' -> Fix: Avoid importing io; build file content as strings and pass directly to create_file.\n- Pitfall: Calling file_system APIs without first logging in and obtaining an access_token leads to authentication errors. -> Fix: Always call file_system.login with credentials from supervisor.show_account_passwords() and pass the returned access_token to subsequent file_system calls.\n- Pitfall: Assuming a directory exists without checking can cause file creation to fail. -> Fix: Use directory_exists to verify the target directory (e.g., '~/backups') exists before creating files there.",
+    "validated": true
+  },
+  {
+    "name": "guide_gmail_operations",
+    "apps": [
+      "gmail"
+    ],
+    "description": "Verified API workflow and pitfall guards for gmail.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `gmail`.\n## Step-by-Step Procedure\n- Login: apis.gmail.login(username=<email>, password=<pw from supervisor.show_account_passwords>) returns dict with 'access_token'\n- All subsequent gmail calls require access_token=<token> as keyword arg\n- List inbox via apis.gmail.show_inbox(access_token=token, page_index=<int>) — paginate by incrementing page_index until empty list returned\n- Read a single email via apis.gmail.show_email(access_token=token, email_id=<id>)\n## Pitfall Guards\n- Pitfall: Calling apis.gmail.search_emails(...) -> Fix: This API does not exist for gmail (422 'No APIs with name search_emails found'); verify API names with api_docs.show_api_descriptions(app_name=\"gmail\") before use, and use show_inbox + show_email for retrieval\n- Pitfall: Referencing variables like `inbox` or `feed_all` in a later code block that were defined in a previous block -> Fix: Each code block executes in a fresh namespace; re-login and re-fetch data (e.g., rebuild inbox list) within the same block before using it\n- Pitfall: Importing/using the `apis` module in a way flagged as 'Usage of the following module is not allowed: apis' -> Fix: Use the provided apis object directly without disallowed import patterns; avoid `import apis` statements that trigger the sandbox restriction\n- Pitfall: Assuming pagination ends at a fixed page count -> Fix: Loop page_index from 0 upward and break when the returned page is empty, accumulating results",
+    "validated": true
+  },
+  {
+    "name": "guide_phone_operations",
+    "apps": [
+      "phone"
+    ],
+    "description": "Verified API workflow and pitfall guards for phone.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `phone`.\n## Step-by-Step Procedure\n- Use api_docs.show_api_descriptions(app_name=\"phone\") to list all available phone APIs before planning.\n- Use api_docs.show_api_doc(app_name=\"phone\", api_name=\"<api_name>\") to get exact parameter names and types for each API.\n- Login: apis.phone.login(username=<phone_number>, password=<password>) returns a dict with 'access_token'.\n- Get phone number from apis.supervisor.show_profile()['phone_number'] and password from apis.supervisor.show_account_passwords() filtered by account_name=='phone'.\n## Pitfall Guards\n- Pitfall: Calling phone APIs without access_token or with wrong token -> Fix: Always login first and pass access_token=<phone_token> to every phone API call.\n- Pitfall: Using wrong parameter name (e.g., 'query' vs 'phone_number') in search_text_messages -> Fix: Check api_docs.show_api_doc for exact parameter names before calling.\n- Pitfall: Assuming search returns all messages without pagination -> Fix: Use page_index and page_limit, and loop until empty page to get complete list.\n- Pitfall: Hardcoding phone number instead of retrieving from supervisor profile -> Fix: Use apis.supervisor.show_profile()['phone_number'] for login username.",
+    "validated": true
+  },
+  {
+    "name": "guide_simple_note_operations",
+    "apps": [
+      "simple_note"
+    ],
+    "description": "Verified API workflow and pitfall guards for simple_note.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `simple_note`.\n## Step-by-Step Procedure\n- Use api_docs.show_api_descriptions(app_name=\"simple_note\") to discover available endpoints before calling them.\n- Use api_docs.show_api_doc(app_name=\"simple_note\", api_name=\"search_notes\") and api_docs.show_api_doc(app_name=\"simple_note\", api_name=\"show_note\") to inspect required parameters and response schemas.\n- Retrieve credentials via supervisor.show_account_passwords() and map account_name to password; use the 'simple_note' entry.\n- Login with apis.simple_note.login(username=<email>, password=<simple_note_password>) and extract access_token from the response.\n## Pitfall Guards\n- Pitfall: Assuming a single search_notes call returns all notes -> Fix: Implement pagination by looping page_index from 0 and stopping when the returned page is empty, accumulating results.\n- Pitfall: Using a hardcoded or guessed username/password for simple_note login -> Fix: Fetch credentials from supervisor.show_account_passwords() and the email from supervisor.show_profile().\n- Pitfall: Forgetting to pass access_token to search_notes or show_note -> Fix: Always include access_token=<token from login> in every simple_note API call.\n- Pitfall: Calling show_note without first locating the correct note_id via search_notes -> Fix: Search notes (with pagination) to identify the target note_id, then call show_note with that id.",
+    "validated": true
+  },
+  {
+    "name": "guide_splitwise_operations",
+    "apps": [
+      "splitwise"
+    ],
+    "description": "Verified API workflow and pitfall guards for splitwise.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `splitwise`.\n## Step-by-Step Procedure\n- apis.splitwise.login(username=<email>, password=<password>) returns dict with 'access_token' key\n- apis.splitwise.show_groups(access_token=sw_token, page_index=page) returns a list; paginate with page_index starting at 0 until empty list\n- apis.splitwise.show_group(access_token=sw_token, group_id=<id>) for group details\n- apis.supervisor.show_account_passwords() returns list of dicts with 'account_name' and 'password'; filter by account_name=='splitwise' to get password\n## Pitfall Guards\n- Pitfall: Calling apis.phone.show_contacts(...) -> Fix: phone app has no 'show_contacts'; use apis.phone.search_contacts(query='', page_index=page) and paginate until empty\n- Pitfall: Referencing variables (e.g. allc, txs) in a later code block that were defined in a previous block -> Fix: each execution block is a fresh namespace; re-declare/re-fetch all needed data (login, tokens, lists) within the same block\n- Pitfall: Importing/using 'apis' in a disallowed context (module usage not allowed) -> Fix: only call apis.* through the provided API interface as intended; avoid raw import apis in a way that triggers the sandbox restriction\n- Pitfall: Assuming API names without checking docs -> Fix: call api_docs.show_api_descriptions and show_api_doc first to confirm exact API names and required params",
+    "validated": true
+  },
+  {
+    "name": "guide_spotify_operations",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Verified API workflow and pitfall guards for spotify.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `spotify`.\n## Step-by-Step Procedure\n- Use apis.api_docs.show_api_descriptions(app_name=\"spotify\") to list available Spotify APIs before calling any.\n- Use apis.api_docs.show_api_doc(app_name=\"spotify\", api_name=\"<name>\") to inspect required parameters and response schema.\n- Authenticate via apis.spotify.login(username=\"<email>\", password=\"<password>\") and extract access_token from the response.\n- Retrieve credentials with apis.supervisor.show_account_passwords() and map account_name to password.\n## Pitfall Guards\n- Pitfall: Importing or using the `apis` module directly in a code block caused 'Usage of the following module is not allowed: apis.' -> Fix: Do not import apis; call apis.* functions directly without an import statement.\n- Pitfall: Calling apis.spotify.show_playlists returned 422 'No APIs with name show_playlists found for the spotify app.' -> Fix: Verify exact API names via show_api_descriptions; the correct endpoint is show_playlist_library, not show_playlists.\n- Pitfall: Assuming a single paginated call returns all playlists; private playlists are missed if is_public is not toggled. -> Fix: Iterate over is_public in [True, False] and paginate each separately.\n- Pitfall: Hardcoding passwords instead of retrieving them from the supervisor. -> Fix: Use apis.supervisor.show_account_passwords() to obtain the correct password for the spotify account.",
+    "validated": true
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "spotify_authenticate_and_inspect_apis",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use this guide before any Spotify task to verify available APIs, obtain credentials, and authenticate.",
+    "skill_md": "## When to Use\nUse before calling Spotify APIs, especially when the task or API names are unfamiliar.\n\n## Step-by-Step Procedure\n1. Inspect the Spotify API catalog with `api_docs.show_api_descriptions(app_name=\"spotify\")`.\n2. Read the exact documentation for each API you plan to use with `api_docs.show_api_doc(app_name=\"spotify\", api_name=...)`.\n3. Get the account email from `supervisor.show_profile()` and the password for the account whose `account_name` is `spotify` from `supervisor.show_account_passwords()`.\n4. Call `spotify.login` with the email and password, then retain the returned `access_token`.\n5. Pass that token to authenticated Spotify APIs using the documented argument name.\n\n## Pitfall Guards\n- Do not guess API names; use only APIs listed in the Spotify catalog.\n- Do not assume an API exists because its name sounds plausible; `show_song_play_history` is not in the observed catalog.\n- Do not omit the access token from authenticated calls.",
+    "validated": true
+  },
+  {
+    "name": "spotify_browse_complete_libraries",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use this guide to inspect a complete Spotify song, album, or playlist library rather than relying on a single page.",
+    "skill_md": "## When to Use\nUse when a task requires finding or comparing items across a Spotify library.\n\n## Step-by-Step Procedure\n1. Authenticate and retain the returned `access_token`.\n2. Choose the matching documented library API: `show_song_library`, `show_album_library`, or `show_playlist_library`.\n3. Request pages with `page_index` starting at 0 and `page_limit=20`.\n4. Increment `page_index` and collect results until a page is empty or shorter than the requested limit.\n5. For playlist details or contents, call `show_playlist` for each relevant playlist using its `playlist_id` and the access token.\n6. Verify the selected items against the task before taking any follow-up action.\n\n## Pitfall Guards\n- Do not treat the first page as the complete library.\n- Do not assume playlist-library entries contain all playlist contents; inspect relevant playlists with `show_playlist`.\n- Follow the API documentation if its pagination arguments or response shape differ from the demonstrated pattern.",
+    "validated": true
+  },
+  {
+    "name": "spotify_find_liked_songs",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use this guide to determine whether a Spotify song is liked or to locate liked songs.",
+    "skill_md": "## When to Use\nUse when a task asks whether a song is liked or requires identifying liked songs.\n\n## Step-by-Step Procedure\n1. Authenticate and retain the returned `access_token`.\n2. Inspect the documentation for `show_liked_songs` and any relevant song-library API.\n3. Call `show_liked_songs` with the access token and any required documented pagination arguments.\n4. If searching for a particular song, compare its identity with the returned liked-song entries; inspect additional pages if the API is paginated.\n5. Report or use the result only after confirming the song match.\n\n## Pitfall Guards\n- Do not infer liked status from a song appearing in the general song library.\n- Do not assume one page contains every liked song; follow documented pagination behavior.",
+    "validated": true
+  },
+  {
+    "name": "spotify_inspect_song_private_fields",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use this guide when a Spotify task depends on private song fields such as play counts.",
+    "skill_md": "## When to Use\nUse when the requested comparison or decision depends on private song data, such as play-count information.\n\n## Step-by-Step Procedure\n1. Authenticate and collect the relevant song candidates from the song library, paging through the library as needed.\n2. Inspect the exact documentation for `show_song_privates` and determine its required song identifier and arguments.\n3. Retrieve private fields for each relevant candidate using the documented API and access token.\n4. Compare the returned values across the candidates and verify that the field actually represents the requested measure.\n5. State the result only if the returned data supports the comparison.\n\n## Pitfall Guards\n- Do not assume the ordinary song-library response includes private play-count data.\n- Do not claim a least-played result unless private values were successfully retrieved and compared for all relevant candidates.\n- The observed traces do not establish a complete end-to-end method for identifying the least-played song; consult current API documentation and report limitations.",
+    "validated": true
+  },
+  {
+    "name": "spotify_review_song_rating",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use this guide to inspect or update a Spotify song rating or review.",
+    "skill_md": "## When to Use\nUse when a task asks to inspect an existing song rating or change a rating.\n\n## Step-by-Step Procedure\n1. Authenticate and identify the target song unambiguously.\n2. Inspect the Spotify API catalog for review and rating APIs, then read the exact documentation for `show_song_reviews`, `update_song_review`, and `review_song` as applicable.\n3. Call `show_song_reviews` with the documented song identifier and access token to inspect existing ratings before changing anything.\n4. If an update is requested, use the documented update workflow and arguments; observed successful rating traces use `update_song_review` and `review_song`.\n5. Verify the resulting review or rating using the documented read API when available.\n\n## Pitfall Guards\n- Do not guess rating API names or argument shapes; inspect the catalog and exact docs first.\n- Do not overwrite an existing rating without checking it when the task calls for an update.\n- Do not claim an update succeeded without checking the API result.",
+    "validated": true
+  },
+  {
+    "name": "spotify_inspect_playlist_contents",
+    "apps": [
+      "spotify"
+    ],
+    "description": "Use this guide to find and inspect the contents of a Spotify playlist.",
+    "skill_md": "## When to Use\nUse when a task asks what is in a playlist or requires checking songs within one or more playlists.\n\n## Step-by-Step Procedure\n1. Authenticate and page through `show_playlist_library` until a page is empty or shorter than `page_limit`.\n2. Identify the intended playlist from its library entry and retain its `playlist_id`.\n3. Call `show_playlist(playlist_id=..., access_token=...)` to retrieve its details and contents.\n4. Check the returned playlist identity and inspect the relevant tracks before answering or acting.\n\n## Pitfall Guards\n- Do not assume the playlist library alone contains the playlist's full track list.\n- Do not stop after the first library page when the target playlist is not found.\n- Confirm the playlist identity before using its contents.",
+    "validated": true
+  },
+  {
+    "name": "guide_file_system_operations",
+    "apps": [
+      "file_system"
+    ],
+    "description": "Verified API workflow and pitfall guards for file_system.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `file_system`.\n## Step-by-Step Procedure\n- Inspect the available API descriptions and relevant per-API docs before acting; traces use `api_docs.show_api_doc(app_name=\"file_system\", api_name=...)`.\n- Authenticate with `file_system.login(username=..., password=...)`; subsequent file-system calls pass the returned `access_token` as `access_token=token`. Credentials can be obtained from `supervisor.show_account_passwords()` and the account email from `supervisor.show_profile()`.\n- List a directory with `file_system.show_directory(access_token=token, directory_path=\"~/.../\", ...)`. Traces use `entry_type=\"files\"` or `entry_type=\"all\"`, and `recursive=False` for a direct listing.\n- For organizing files, inspect file metadata as needed with `show_file`, create destination folders with `create_directory`, and move files with `move_file`, preserving the original names when requested.\n## Pitfall Guards\n- Pitfall: The supplied failed trace is truncated before its API calls and error details, so no specific failure cause can be verified -> Fix: Do not infer a concrete file-system failure from the incomplete trace; inspect the full trace or API documentation before prescribing a correction. ",
+    "validated": true
+  },
+  {
+    "name": "guide_phone_operations",
+    "apps": [
+      "phone"
+    ],
+    "description": "Verified API workflow and pitfall guards for phone.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `phone`.\n## Step-by-Step Procedure\n- Use `phone.search_contacts` to find a contact; `show_contacts` is not a valid phone API name.\n- Use `phone.search_text_messages` to locate relevant messages, then `phone.send_text_message` to reply. Inspect each API’s documentation for required arguments before calling it.\n- For relationship-based tasks, use `phone.show_contact_relationships` and `phone.search_contacts` to identify contacts in the requested group.\n- Authenticate with `phone.login(username=..., password=...)` using credentials from `supervisor.show_account_passwords()`.\n## Pitfall Guards\n- Pitfall: Requesting phone API documentation for `show_contacts` returns HTTP 422 because that API does not exist -> Fix: Check `phone` API descriptions and use the documented `search_contacts` API instead.\n- Pitfall: Guessing API names without checking the app’s API list causes avoidable documentation errors -> Fix: Call `api_docs.show_api_descriptions(app_name=\"phone\")` first, then request docs only for listed APIs.\n- Pitfall: Contact names or relationships may need to be resolved before acting on messages or another app’s records -> Fix: Search phone contacts and, when relevant, inspect contact relationships before selecting targets.",
+    "validated": true
+  },
+  {
+    "name": "guide_simple_note_operations",
+    "apps": [
+      "simple_note"
+    ],
+    "description": "Verified API workflow and pitfall guards for simple_note.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `simple_note`.\n## Step-by-Step Procedure\n- Inspect the Simple Note API docs before calling its endpoints; the traces use `api_docs.show_api_doc(app_name=\"simple_note\", api_name=...)` for `login`, `search_notes`, and `show_note`.\n- Get credentials with `supervisor.show_account_passwords()`, then authenticate using `simple_note.login(username=..., password=...)`; pass the returned `access_token` to subsequent Simple Note calls.\n- Search notes with `simple_note.search_notes(access_token=token, query=..., page_index=0, page_limit=20)`. Use a query tied to the requested content (for example, `movie` for movie recommendations).\n- Use `simple_note.show_note` on the relevant search result to inspect the note and verify its contents before using them elsewhere.\n## Pitfall Guards\n- Pitfall: Calling Simple Note endpoints without first authenticating, or omitting the returned token -> Fix: Log in and pass `login_result[\"access_token\"]` as `access_token` to each authenticated call.\n- Pitfall: Searching without pagination arguments -> Fix: Supply both `page_index` and `page_limit`; the successful traces start at `page_index=0` with `page_limit=20`.\n- Pitfall: Relying on a search result alone without checking the note contents -> Fix: Open the matching result with `show_note` and confirm it contains the requested information.",
+    "validated": true
+  },
+  {
+    "name": "guide_venmo_operations",
+    "apps": [
+      "venmo"
+    ],
+    "description": "Verified API workflow and pitfall guards for venmo.",
+    "skill_md": "## When to Use\nMulti-step AppWorld operations on `venmo`.\n## Step-by-Step Procedure\n- Inspect available endpoints with `api_docs.show_api_descriptions(app_name=\"venmo\")`, then retrieve exact signatures using `api_docs.show_api_doc(app_name=\"venmo\", api_name=...)`. Relevant endpoints include `login`, `show_social_feed`, `show_transactions`, `like_transaction`, and `create_transaction_comment`.\n- For tasks involving contacts, use the phone app’s `search_contacts` and `show_contact_relationships` APIs to identify people by relationship; then match those people to Venmo feed items or transactions before acting.\n- Use `venmo.show_social_feed` for social-feed items and `venmo.show_transactions` for transaction history. Apply `like_transaction` to each matching item; for comments, use `create_transaction_comment` on each matching transaction.\n## Pitfall Guards\n- Pitfall: Requesting the phone API `show_contacts` returns a 422 because that endpoint does not exist -> Fix: Check the phone API descriptions and use the verified `search_contacts` and `show_contact_relationships` endpoints instead.\n- Pitfall: Acting on every feed item or transaction without checking the requested date range, relationship, or direction of payment can include nonmatching items -> Fix: Filter by the task’s date window and contact relationship, and verify received/sent status when specified before liking or commenting.",
+    "validated": true
+  }
+]
